@@ -653,7 +653,9 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "existing";
-const BUILD = "29 Nov, 21:44";                 // when this version was made; build.py fills it in
+// Carriage is for JC students only: everyone is 16–18, and only meets other JC students
+const JC_MIN = 16, JC_MAX = 18;
+const BUILD = "29 Nov, 21:47";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -840,6 +842,25 @@ const GEN = {};
   }
 })();
 
+const JCS = ["Anderson Serangoon JC", "Anglo-Chinese JC", "Anglo-Chinese School (Independent)", "Catholic JC", "Dunman High School",
+  "Eunoia JC", "Hwa Chong Institution", "Jurong Pioneer JC", "Nanyang JC", "National JC", "Raffles Institution", "River Valley High School",
+  "St. Andrew's JC", "St. Joseph's Institution", "Tampines Meridian JC", "Temasek JC", "Victoria JC", "Yishun Innova JC"];
+
+// Everyone made up is a JC student too: aged 16–18, JC1 or JC2
+const jcLevel = (a, r) => a >= 18 ? "JC2" : a <= 16 ? "JC1" : r < 0.5 ? "JC1" : "JC2";
+(function makeJC() {
+  const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const ROLE = /^(Sec \d|JC\d|Poly Y\d|ITE Y\d|Uni Y\d|NS man|Intern|Nurse|Engineer|Designer|Teacher|Accountant|Barista|Analyst|Works near [^·]+?)( · |, )/;
+  for (const p of [...PEOPLE, ...MET]) {
+    const adult = p.a < JC_MIN || p.a > JC_MAX, h = hash(p.n);
+    if (adult) p.a = JC_MIN + h % 3;
+    const lvl = jcLevel(p.a, (h % 100) / 100);
+    if (ROLE.test(p.bio)) p.bio = p.bio.replace(ROLE, lvl + "$2");
+    else if (adult) p.bio = `${lvl} · ${GEN.ABOUT[p.i[0]] || "always on this train"}`;
+  }
+  GEN.TEEN = ["JC1", "JC2"];
+})();
+
 const QUESTIONS = ["What's your go-to food spot?", "What are you into right now?", "Best thing that happened this week?",
   "What would you do with $1,000?", "Song on repeat?", "Dream car or dream trip?"];
 
@@ -858,7 +879,7 @@ const HOME = "L:1.30395,103.91380|Home|Blk 55 Marine Terrace";   // the demo use
 const state = {
   isNew: START_AS === "new",
   step: 0, from: HOME, to: SCHOOL, time: "07:40",
-  interests: new Set(["Investing","Cars"]), age: 17, mode: "friends", minAge: 15, maxAge: 17,
+  interests: new Set(["Investing","Cars"]), age: 17, mode: "friends", minAge: 16, maxAge: 18,
   window: 10, waves: { "Wei Ling": "sent", "Bryan": "sent" }, planFor: null, car: 3, day: "Tomorrow", plan: null,
   spot: "Black backpack, standing by the door",
   questions: new Set(["What are you into right now?", "Dream car or dream trip?"]),
@@ -925,7 +946,7 @@ function overlap(p, trip = state) {
     diff: use[0].diff, line: use[0].line, startQ: use[0].startQ, startCode: use[0].startCode };
 }
 
-function sameAgeBand(p) { return state.age < 18 ? p.a < 18 : p.a >= 18; }
+function sameAgeBand(p) { return p.a >= JC_MIN && p.a <= JC_MAX; }
 
 function findMatches(trip = state) {
   const out = [], outsideWindow = [];
@@ -1182,7 +1203,7 @@ function seedRiders(leg) {
     if (mine.length > 1 && rnd() < 0.35) { const x = pick(mine); if (!ints.includes(x)) ints.push(x); }
     while (ints.length < 3) { const x = pick(INTERESTS); if (!ints.includes(x)) ints.push(x); }
     for (let x = ints.length - 1; x > 0; x--) { const y = Math.floor(rnd() * (x + 1)); [ints[x], ints[y]] = [ints[y], ints[x]]; }
-    const role = age < 18 ? pick(GEN.TEEN) : age < 23 && rnd() < 0.5 ? pick(["Uni Y1", "Uni Y2", "Uni Y3", "Poly Y3", "NS man"]) : rnd() < 0.4 ? "Works near " + placeName(state.to) : pick(GEN.ADULT);
+    const role = jcLevel(age, rnd());
     const place = i => bus ? "B:" + PAT[leg.line][i] : nameOf(leg.line, i);
     PEOPLE.push({ n, a: age, from: place(s0), to: place(e0), t: fmt(at), i: ints,
       bio: `${role}${bus ? " · takes bus " + svcOf(leg.line) : ""} · ${GEN.ABOUT[ints[0]]}`, gen: true, leg: { line: leg.line, s: s0, e: e0 } });
@@ -2121,10 +2142,9 @@ const screens = {
     </main>`;
   },
   3() {
-    const minor = state.age < 18;
-    const lo = minor ? 13 : 18, hi = minor ? 17 : 60;
+    const lo = JC_MIN, hi = JC_MAX;
     const ages = (sel) => { let o = ""; for (let a = lo; a <= hi; a++) o += `<option ${a === sel ? "selected" : ""}>${a}</option>`; return o; };
-    let ageOpts = ""; for (let a = 13; a <= 60; a++) ageOpts += `<option ${a === state.age ? "selected" : ""}>${a}</option>`;
+    let ageOpts = ""; for (let a = JC_MIN; a <= JC_MAX; a++) ageOpts += `<option ${a === state.age ? "selected" : ""}>${a}</option>`;
     return `${header(10)}
     <main class="fade">
       <h2>Who do you want to meet?</h2>
@@ -2138,7 +2158,7 @@ const screens = {
           ${[5,10,15].map(w => `<option value="${w}" ${w === state.window ? "selected" : ""}>Within ${w} minutes of my usual train</option>`).join("")}
         </select>
       </div>
-      <div class="note">${minor ? "You'll only be matched with other people under 18." : "You'll only be matched with other adults."} Nobody can see your stations or your time until you both wave at each other.</div>
+      <div class="note">You'll only be matched with other JC students, aged ${JC_MIN} to ${JC_MAX}. Nobody can see your stations or your time until you both wave at each other.</div>
       <div class="spacer"></div>
       <button class="btn" data-go="10">Save</button>
     </main>`;
@@ -2356,7 +2376,7 @@ const screens = {
       </div>
       <p class="note">Your daily commute is what Rides use, so you can check them anytime without searching. Use the Map for one-off trips.</p>
       <div class="group">
-        ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", 'data-toast="Nobody sees your stations or time until you both wave. Under-18s only meet under-18s. Ratings stay private."')}
+        ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", 'data-toast="Nobody sees your stations or time until you both wave. Only JC students aged 16 to 18 can join, and they only meet each other. Ratings stay private."')}
         ${row(ICONS.share, "#e07a5f", "Tell a friend about Carriage", "", 'data-shareapp')}
       </div>
       <p class="small muted center">Carriage · version ${esc(BUILD)}</p>
@@ -2525,7 +2545,7 @@ Object.assign(screens, {
   50() {
     return `${storyTop(20)}<main class="story">
       <div class="s-head"><h2>Where are you at?</h2><p class="muted">Choose one to get started</p></div>
-      ${storyChoices("stage", [["jc1", "Starting JC1", "New school, new faces"], ["jc", "Already in JC", "Want to meet more people"], ["other", "Something else", "Poly, ITE or work"]])}
+      ${storyChoices("stage", [["jc1", "Starting JC1", "New school, new faces"], ["jc", "In JC1", "Want to meet more people"], ["jc2", "In JC2", "Before A-levels take over"]])}
       ${storyBtn("Continue", 51, !!story.stage)}</main>`;
   },
   51() {
@@ -2591,7 +2611,7 @@ Object.assign(screens, {
   },
   60() {
     const rows = [["Swipe on photos", "Matched on the train you already take"], ["Chat with strangers for days", "No chat until you meet"],
-      ["Meet somewhere new", "Meet in your own carriage"], ["Anyone can find you", "Under-18s only meet under-18s"], ["One more thing to schedule", "No extra time: you're riding anyway"]];
+      ["Meet somewhere new", "Meet in your own carriage"], ["Anyone can find you", "Only JC students, only aged 16–18"], ["One more thing to schedule", "No extra time: you're riding anyway"]];
     return `${storyTop(59)}<main class="story">
       <div class="s-head"><h2>Carriage isn't like other friend apps</h2></div>
       <div class="s-table"><div class="s-th"><span>Other apps</span><span>Carriage</span></div>
@@ -2669,8 +2689,8 @@ function obCheck(step) {
     if (!pf.name.trim()) return "Add your first name.";
     const a = ageFrom(pf.birthday);
     if (a === null || a > 100) return "Add your birthday.";
-    if (a < 13) return "Carriage is for people 13 and up.";
-    if (!pf.schoolType) return "Pick school or work.";
+    if (a < JC_MIN || a > JC_MAX) return `Carriage is for JC students aged ${JC_MIN} to ${JC_MAX}.`;
+    if (!pf.school) return "Pick your JC.";
   }
   if (step === 24 && !myRoute(state.commute)) return "Pick two different places.";
   if (step === 24 && !state.days.size) return "Pick at least one day you ride.";
@@ -2735,13 +2755,12 @@ Object.assign(screens, {
       ${pfInput("name", "First name", 'placeholder="e.g. Alex" autocomplete="given-name" maxlength="20"')}
       <div class="field"><label class="label" for="ob-birthday">Birthday</label>
         <input type="date" id="ob-birthday" data-keep="pf" data-field="birthday" value="${esc(pf.birthday)}" max="2013-12-31" min="1930-01-01">
-        <span class="small muted">${a !== null && a >= 13 ? `You're ${a}. ` : ""}Only your age is shown, never your birthday.${a !== null && a >= 13 && a < 18 ? " Because you're under 18, you'll only be matched with other under-18s." : ""}</span>
+        <span class="small muted">${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for JC students aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
       </div>
       <div class="row">
-        <div class="field"><label class="label" for="ob-schoolType">School or work</label><select id="ob-schoolType">${opts(["Secondary school","Junior college","Polytechnic","ITE","University","Working","Other"], pf.schoolType)}</select></div>
+        <div class="field"><label class="label" for="ob-jc">Your JC</label><select id="ob-jc">${opts(JCS, pf.school)}</select></div>
         <div class="field"><label class="label" for="ob-gender">Gender</label><select id="ob-gender">${opts(["Woman","Man","Prefer not to say"], pf.gender)}</select></div>
       </div>
-      ${pfInput("school", pf.schoolType === "Working" ? "Where you work (optional)" : "School name (optional)", 'placeholder="e.g. Victoria Junior College" maxlength="40"')}
       ${pfInput("bio", "One line about you (optional)", 'placeholder="e.g. Will talk F1 all day" maxlength="60"')}
       <div class="spacer"></div>
       <button class="btn" data-obnext="23">Next</button>
@@ -2777,8 +2796,7 @@ Object.assign(screens, {
     </main>`;
   },
   26() {
-    const minor = state.age < 18;
-    const lo = minor ? 13 : 18, hi = minor ? 17 : 60;
+    const lo = JC_MIN, hi = JC_MAX;
     const ages = sel => { let o = ""; for (let a = lo; a <= hi; a++) o += `<option ${a === sel ? "selected" : ""}>${a}</option>`; return o; };
     return `${obTop(25, 6)}
     <main class="fade">
@@ -2790,7 +2808,7 @@ Object.assign(screens, {
       <div class="field"><label class="label" for="window">How flexible is your timing?</label>
         <select id="window">${[5,10,15].map(w => `<option value="${w}" ${w === state.window ? "selected" : ""}>Within ${w} minutes of my usual train</option>`).join("")}</select>
       </div>
-      <div class="note">${minor ? "You're under 18, so you'll only see other people under 18." : "You'll only see other adults."}</div>
+      <div class="note">You'll only ever see other JC students, aged ${JC_MIN} to ${JC_MAX}.</div>
       <div class="spacer"></div>
       <button class="btn" data-obnext="26">Next</button>
     </main>`;
@@ -3168,11 +3186,7 @@ app.addEventListener("click", e => {
   else if (d.obnext) {
     const step = Number(d.obnext), problem = obCheck(step);
     if (problem) { toast(problem); return; }
-    if (step === 23) {
-      state.age = ageFrom(state.profile.birthday);
-      if (state.age < 18) { state.minAge = Math.max(13, state.age - 2); state.maxAge = 17; }
-      else { state.minAge = 18; state.maxAge = Math.min(60, state.age + 5); }
-    }
+    if (step === 23) { state.age = ageFrom(state.profile.birthday); state.minAge = JC_MIN; state.maxAge = JC_MAX; }
     go(step === 27 ? 28 : step + 1);
   }
   else if (d.obskip !== undefined) {
@@ -3182,14 +3196,12 @@ app.addEventListener("click", e => {
     if (!/^\d{6}$/.test(pf.otp)) pf.otp = "123456";
     if (!pf.name.trim()) pf.name = "Alex";
     const a = ageFrom(pf.birthday);
-    if (a === null || a > 100 || a < 13) pf.birthday = `${new Date().getFullYear() - 17}-03-14`;
-    if (!pf.schoolType) { pf.schoolType = "Junior college"; if (!pf.school) pf.school = "Nanyang Junior College"; }
+    if (a === null || a < JC_MIN || a > JC_MAX) pf.birthday = `${new Date().getFullYear() - 17}-03-14`;
+    if (!pf.school) { pf.school = "Nanyang JC"; pf.schoolType = "Junior college"; }
     if (!state.days.size) ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach(x => state.days.add(x));
     for (const x of ["Music", "Gaming", "Anime"]) if (state.interests.size < 3) state.interests.add(x);
     state.agree = true;
-    state.age = ageFrom(pf.birthday);
-    if (state.age < 18) { state.minAge = Math.max(13, state.age - 2); state.maxAge = 17; }
-    else { state.minAge = 18; state.maxAge = Math.min(60, state.age + 5); }
+    state.age = ageFrom(pf.birthday); state.minAge = JC_MIN; state.maxAge = JC_MAX;
     go(28);
   }
   else if (d.weekday) { state.days.has(d.weekday) ? state.days.delete(d.weekday) : state.days.add(d.weekday); render(); }
@@ -3313,7 +3325,7 @@ app.addEventListener("change", e => {
     rd.readAsDataURL(f);
     return;
   }
-  if (t.id === "ob-schoolType") state.profile.schoolType = t.value;
+  if (t.id === "ob-jc") { state.profile.school = t.value; state.profile.schoolType = "Junior college"; }
   if (t.id === "ob-gender") state.profile.gender = t.value;
   if (t.id === "ob-agree") state.agree = t.checked;
   if (t.id === "navTime" && t.value) state.nav.time = t.value;
@@ -3322,13 +3334,7 @@ app.addEventListener("change", e => {
   if (t.id === "window") state.window = Number(t.value);
   if (t.id === "minAge") { state.minAge = Number(t.value); if (state.maxAge < state.minAge) state.maxAge = state.minAge; }
   if (t.id === "maxAge") { state.maxAge = Number(t.value); if (state.minAge > state.maxAge) state.minAge = state.maxAge; }
-  if (t.id === "age") {
-    const wasMinor = state.age < 18; state.age = Number(t.value);
-    if (wasMinor !== state.age < 18) {
-      if (state.age < 18) { state.minAge = Math.max(13, state.age - 2); state.maxAge = 17; }
-      else { state.minAge = 18; state.maxAge = Math.min(60, state.age + 5); }
-    }
-  }
+  if (t.id === "age") state.age = Number(t.value);
   render();
 });
 
