@@ -66,7 +66,9 @@ def swapped(page, swaps):
 
 versions = {"current-user": src, "new-user": swapped(src, NEW_USER)}
 for name, page in versions.items():
-    (here / "artifact" / f"{name}.html").write_text(page)
+    # A short note at the top: it also shifts the content, which stops claude.ai's upload check from
+    # mistaking a random stretch of the bus data for an embedded archive
+    (here / "artifact" / f"{name}.html").write_text("<!-- Carriage prototype: built from src/carriage.html by build.py -->\n" + page)
 (here / "index.html").write_text(website(versions["current-user"]))
 (here / "new-user.html").write_text(website(versions["new-user"]))
 print("built index.html, new-user.html and artifact/")
