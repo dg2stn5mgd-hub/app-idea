@@ -652,7 +652,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "existing";
-const BUILD = "29 Nov, 21:03";                 // when this version was made; build.py fills it in
+const BUILD = "29 Nov, 21:06";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2499,7 +2499,7 @@ const screens = {
 // ---------- Sign-up story: a few taps about you, what your commute adds up to, and the fix (screens 50–63) ----------
 // Every number comes from your own answers: 2 years of JC × 40 school weeks × 5 days × 2 rides a day.
 const story = { stage: null, mins: 40, does: null, friend: null, goals: new Set(), slide: 0 };
-const STORY_STEPS = [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62];
+const STORY_STEPS = [50, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62];
 const RIDES = 2 * 40 * 5 * 2;
 const rideHours = () => Math.round(RIDES * story.mins / 60);
 let storyTimers = [];
@@ -2575,30 +2575,12 @@ Object.assign(screens, {
         <b class="s-huge" data-count="${rideHours()}">0</b>
         <p class="s-huge-sub">hours on the train in JC,<br>next to people your age,<br>without saying a word.</p>
       </div>
-      ${storyBtn("Continue", 57)}</main></div>`;
-  },
-  57() {
-    const h = rideHours();
-    // Things JC1s actually do, with the time each one takes (shown small, so the maths is honest)
-    const cards = [
-      ["🍦", Math.floor(h / 1), "Yo-Chi queues survived", "if each queue takes 1 hour"],
-      ["📸", Math.floor(h * 60 / 15), "photo booth sessions with your OG", "15 min each, props included"],
-      ["📝", Math.floor(h / 30), "whole PW projects finished", "30 hours of work each, no last-minute panic"],
-      ["🧋", Math.floor(h * 60 / 20), "bubble tea runs after school", "20 min each, queue included"],
-      ["🎤", Math.floor(h / 2), "KTV sessions with your CCA", "2 hours each, no one skips the chorus"],
-      ["🚇", "1", "friendship that could have started on the train", "same carriage, same time, every morning"],
-    ];
-    const k = Math.min(story.slide, cards.length - 1), [ico, n, what, how] = cards[k];
-    return `${storyTop(56)}<main class="story">
-      <div class="s-head"><h2>In that time, you could have…</h2></div>
-      <div class="s-card" id="s-card"><span class="s-emoji">${ico}</span><b class="s-num" data-count="${n}">0</b><p>${what}</p>${how ? `<span class="s-how">${how}</span>` : ""}</div>
-      <div class="s-dots">${cards.map((_, i) => `<span class="${i === k ? "on" : ""}"></span>`).join("")}</div>
-      ${k < cards.length - 1 ? `<div class="story-foot"><button class="btn" data-snext>Next</button></div>` : storyBtn("I get it", 58)}</main>`;
+      ${storyBtn("Continue", 58)}</main></div>`;
   },
   58() {
     const person = (x, y, d) => `<g transform="translate(${x} ${y})" style="--d:${d}s" class="s-person"><circle cx="0" cy="0" r="7"/><rect x="-9" y="9" width="18" height="20" rx="8"/><rect class="s-phone" x="-4" y="12" width="8" height="11" rx="2"/></g>`;
     let crowd = ""; for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) crowd += person(30 + c * 42 + (r % 2) * 14, 24 + r * 44, ((r * 6 + c) % 7) * .15);
-    return `${storyTop(57)}<main class="story">
+    return `${storyTop(56)}<main class="story">
       <div class="s-head"><h2>It's not your fault</h2></div>
       <svg class="s-crowd" viewBox="0 0 280 200" aria-hidden="true">${crowd}</svg>
       <p class="muted s-late center">Everyone wants to talk. Nobody wants to go first. And saying hi to a stranger for no reason feels weird.</p>
@@ -3213,7 +3195,6 @@ app.addEventListener("click", e => {
   else if (d.sback !== undefined) { haptic(); state.dir = "back"; go(Number(d.sback)); }
   else if (d.spick) { story[d.spick] = d.val; haptic(); render(); }
   else if (d.sgoal) { story.goals.has(d.sgoal) ? story.goals.delete(d.sgoal) : story.goals.add(d.sgoal); haptic(); render(); }
-  else if (d.snext !== undefined) { story.slide++; haptic(); render(); }
   else if (d.existing !== undefined) { toast("Demo: open the current-user link to see an existing account."); }
   else if (d.pick) { state.pick = { target: d.pick, q: "" }; render(); }
   else if (d.pickclose !== undefined) { state.pick = null; render(); }
