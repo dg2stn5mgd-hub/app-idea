@@ -677,7 +677,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "new";
-const BUILD = "29 Nov, 21:09";                 // when this version was made; build.py fills it in
+const BUILD = "29 Nov, 21:44";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2153,13 +2153,6 @@ const screens = {
     <main class="fade">
       <h2>Who do you want to meet?</h2>
       <div class="field"><label class="label" for="age">Your age</label><select id="age">${ageOpts}</select></div>
-      <div class="field"><span class="label">Mode</span>
-        <div class="seg">
-          <button data-mode="friends" aria-pressed="${state.mode === "friends"}">Friends</button>
-          <button data-mode="dating" aria-pressed="${state.mode === "dating"}">Dating</button>
-        </div>
-      </div>
-      ${state.mode === "dating" ? `<div class="note">Dating mode is planned for a later version. It will be 18+ only, with ID checks. For now, Carriage matches friends.</div>` : ""}
       <div class="row">
         <div class="field"><label class="label" for="minAge">Ages from</label><select id="minAge">${ages(state.minAge)}</select></div>
         <div class="field"><label class="label" for="maxAge">to</label><select id="maxAge">${ages(state.maxAge)}</select></div>
@@ -2377,7 +2370,7 @@ const screens = {
     <main class="fade">
       <div class="profile">${avatarOf(state.profile, "huge")}
         <h2>${esc(state.profile.name || "You")}, ${state.age}</h2>
-        <p class="muted">${state.profile.school ? esc(state.profile.school) + " · " : ""}Friends mode</p>
+        <p class="muted">${state.profile.school ? esc(state.profile.school) : "Making friends on the MRT"}</p>
       </div>
       <div class="stats">${stats.map(([n, what]) => `<div><b>${n}</b><span>${what}</span></div>`).join("")}</div>
       <div class="group">
@@ -2814,13 +2807,6 @@ Object.assign(screens, {
     return `${obTop(25, 6)}
     <main class="fade">
       <h2>Who do you want to meet?</h2>
-      <div class="field"><span class="label">Mode</span>
-        <div class="seg">
-          <button data-mode="friends" aria-pressed="${state.mode === "friends"}">Friends</button>
-          <button data-mode="dating" aria-pressed="${state.mode === "dating"}">Dating</button>
-        </div>
-      </div>
-      ${state.mode === "dating" ? `<div class="note">Dating mode comes in a later version. It will be 18+ only, with ID checks. For now, Carriage matches friends.</div>` : ""}
       <div class="row">
         <div class="field"><label class="label" for="minAge">Ages from</label><select id="minAge">${ages(state.minAge)}</select></div>
         <div class="field"><label class="label" for="maxAge">to</label><select id="maxAge">${ages(state.maxAge)}</select></div>
@@ -3199,7 +3185,6 @@ app.addEventListener("click", e => {
     stopNav(); go(6);
   }
   else if (d.interest) { state.interests.has(d.interest) ? state.interests.delete(d.interest) : state.interests.add(d.interest); render(); }
-  else if (d.mode) { state.mode = d.mode; render(); }
   else if (d.wave) {
     const n = d.wave; state.waves[n] = "sent"; rememberTrip(n); render();
     setTimeout(() => { state.waves[n] = "mutual"; if (state.step === 4 || state.step === 9) render(); toast(n + " waved back"); }, 1400);

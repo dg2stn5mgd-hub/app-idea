@@ -1,6 +1,6 @@
 # Carriage (working name)
 
-An app for meeting people on your daily commute, starting with friends and adding dating later.
+An app that helps JC students make friends with people who take the same MRT to school, starting with JC orientation. It's for making friends only: there's no dating mode.
 
 ## The idea
 
@@ -50,7 +50,7 @@ Your profile (set up once, editable on the Me tab) covers:
 
 1. **Set your commute**: where you start and where you get off (any MRT station, bus stop, or real place like a school, building, address or postal code, found through OneMap), the time you set off, and how you travel: **MRT only** for now (bus routing is built but switched off). The app works out the fastest route across every MRT line and bus service, including changes and short walks between a bus stop and a station.
 2. **Pick your interests**, for example investing or cars.
-3. **Choose who to meet**: friends mode now, dating mode (18+) later, plus an age range and how flexible your timing is.
+3. **Choose who to meet**: an age range and how flexible your timing is.
 4. **See matches**: people who share at least one stop with you, going the same way, within your time window. Every train and bus of your trip counts, so someone can join you before or after a change, or change with you.
 5. **Wave**: if both people wave, you plan a ride together and pick a day and where to meet: a carriage on a train, or a seat on a bus (upper deck front, upper deck back, lower deck).
    - **Same route, a bit earlier or later**: people who ride your route outside your time window (up to 30 min away). You can wave at them too, and you'd catch their train.
@@ -66,7 +66,7 @@ You're already on your way to school or work. If the other person runs late, get
 
 ## Safety rules (from day one)
 
-- People under 18 are only matched with other people under 18. Dating mode is 18+ only, with ID checks.
+- People under 18 are only matched with other people under 18.
 - Nobody can see your stations or your time until you both wave.
 - Matches show only the part of the ride you share, never your full route.
 - Block and report are always one tap away.
