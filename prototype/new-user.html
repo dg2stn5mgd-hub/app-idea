@@ -676,7 +676,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "new";
-const BUILD = "26 Nov, 18:40";                 // when this version was made; build.py fills it in
+const BUILD = "29 Nov, 21:02";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2295,7 +2295,8 @@ const screens = {
           </ol>
         </div>
         <div class="demo-skip"><span class="label">Prototype: skip ahead</span>
-          <div class="row"><button class="btn ghost small-btn" data-stage="eve">To the night before</button><button class="btn ghost small-btn" data-stage="today">To ride morning</button></div>
+          <div class="row"><button class="btn ghost small-btn" data-stage="eve">To the night before</button><button class="btn ghost small-btn" data-stage="today">To ride morning</button>
+            <button class="btn ghost small-btn" data-stage="over">To after the ride</button></div>
         </div>
         <div class="row">
           <button class="btn ghost" data-toast="Plan cancelled. ${esc(p.n)} has been told.">Cancel plan</button>
@@ -3181,6 +3182,12 @@ app.addEventListener("click", e => {
   else if (d.startnav !== undefined) startNav({ ...state.nav });
   else if (d.startride !== undefined) startNav({ ...(tripOf(state.booked.n) || state.commute) }, state.booked.n);
   else if (d.ticket !== undefined) { state.planFor = state.booked.n; state.plan = true; state.fromMet = false; go(5); }
+  else if (d.stage === "over") {
+    // Prototype: jump straight to the end of the ride and its private rating
+    const m = findPerson(state.booked.n);
+    Object.assign(state, { planFor: state.booked.n, fromMet: false, plan: null, rideOver: { stops: m ? m.o.stops : 0 }, fb: { rate: null, again: null, share: null, ctype: "Telegram", handle: "" } });
+    go(6); notify("How was your ride?", `Your ride with ${state.booked.n} is over. Tap to tell us how it went.`);
+  }
   else if (d.stage) {
     // Prototype: jump to the night before or the morning of the ride
     const m = findPerson(state.booked.n), car = Math.min(state.car, lineInfo(m.o.line).cars);

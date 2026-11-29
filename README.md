@@ -40,7 +40,7 @@ Rides and Waves use your saved **daily commute**, so you never have to search a 
 6. **Riding together:** stops left together and a conversation starter.
 7. **Ride over:** when your location reaches the stop where your shared part ends, navigation closes by itself and the private rating opens.
 
-In the prototype, "skip ahead" buttons on the ticket jump to the night before or the ride morning. Real reminders at a set time need the live-data server to send push notifications (Web Push), which is the next server job.
+In the prototype, "skip ahead" buttons on the ticket jump to the night before, the ride morning, or straight to after the ride (the rating). Real reminders at a set time need the live-data server to send push notifications (Web Push), which is the next server job.
 
 Notifications work when the app is on the home screen and allowed to send them; otherwise the message shows inside the app.
 
