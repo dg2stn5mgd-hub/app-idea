@@ -381,6 +381,7 @@ img.avatar { object-fit: cover; }
   border-radius: var(--radius); padding: 14px 18px; box-shadow: var(--shadow); border-left: 5px solid var(--match-fill); }
 .next-ride .label { color: var(--match); }
 .next-steps { margin: 0; padding: 16px 16px 16px 36px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 15px; }
+.skip-link { flex: none; font-size: 15px; margin-left: 4px; }
 .demo-skip { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 18px; }
 .demo-skip .row { flex-wrap: wrap; }
 .nav-meet.together .label { color: var(--match); }
@@ -676,7 +677,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "new";
-const BUILD = "29 Nov, 21:06";                 // when this version was made; build.py fills it in
+const BUILD = "29 Nov, 21:09";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2685,7 +2686,7 @@ const ageFrom = b => { if (!b) return null; const d = new Date(b), t = new Date(
   let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a; };
 function obTop(back, n) {
   return `<div class="top">${back === null ? "" : `<button class="back" data-go="${back}">${BACK}</button>`}
-    ${n ? `<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="${OB_STEPS}" aria-valuenow="${n}" aria-label="Step ${n} of ${OB_STEPS}"><span style="width:${n / OB_STEPS * 100}%"></span></div><span class="small muted mono">${n}/${OB_STEPS}</span>` : ""}</div>`;
+    ${n ? `<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="${OB_STEPS}" aria-valuenow="${n}" aria-label="Step ${n} of ${OB_STEPS}"><span style="width:${n / OB_STEPS * 100}%"></span></div><span class="small muted mono">${n}/${OB_STEPS}</span><button class="back link skip-link" data-obskip>Skip</button>` : ""}</div>`;
 }
 const pfInput = (field, label, attrs = "") => `<div class="field"><label class="label" for="ob-${field}">${label}</label>
   <input type="text" id="ob-${field}" data-keep="pf" data-field="${field}" value="${esc(state.profile[field])}" ${attrs}></div>`;
@@ -3212,6 +3213,23 @@ app.addEventListener("click", e => {
       else { state.minAge = 18; state.maxAge = Math.min(60, state.age + 5); }
     }
     go(step === 27 ? 28 : step + 1);
+  }
+  else if (d.obskip !== undefined) {
+    // Prototype: fill in sample details for anything left empty and go to the end of sign-up
+    const pf = state.profile;
+    if (!/^[89]\d{7}$/.test(pf.phone.replace(/\s/g, ""))) pf.phone = "9123 4567";
+    if (!/^\d{6}$/.test(pf.otp)) pf.otp = "123456";
+    if (!pf.name.trim()) pf.name = "Alex";
+    const a = ageFrom(pf.birthday);
+    if (a === null || a > 100 || a < 13) pf.birthday = `${new Date().getFullYear() - 17}-03-14`;
+    if (!pf.schoolType) { pf.schoolType = "Junior college"; if (!pf.school) pf.school = "Nanyang Junior College"; }
+    if (!state.days.size) ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach(x => state.days.add(x));
+    for (const x of ["Music", "Gaming", "Anime"]) if (state.interests.size < 3) state.interests.add(x);
+    state.agree = true;
+    state.age = ageFrom(pf.birthday);
+    if (state.age < 18) { state.minAge = Math.max(13, state.age - 2); state.maxAge = 17; }
+    else { state.minAge = 18; state.maxAge = Math.min(60, state.age + 5); }
+    go(28);
   }
   else if (d.weekday) { state.days.has(d.weekday) ? state.days.delete(d.weekday) : state.days.add(d.weekday); render(); }
   else if (d.finish !== undefined) { Object.assign(state, state.commute, { nav: { ...state.commute } }); seedDemoHistory(); go(4); toast("Welcome to Carriage!"); }

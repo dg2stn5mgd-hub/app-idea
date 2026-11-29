@@ -105,7 +105,7 @@ Inspired by SocialLite's onboarding, sign-up starts with a short story before th
 4. **"It's not your fault"** (a carriage of people all on their phones), **"It doesn't have to be this way"**, and **Carriage vs other friend apps** (strike-throughs on the left, ticks on the right).
 5. **What you want from it** (picture cards), then **hold to commit**: press and hold, a circle floods the screen, and "See you on the train" leads into the account setup.
 
-Every number comes from the person's own answers, not made-up statistics. Each screen's title arrives first and the options follow one by one; going back slides the other way. Taps give a light **haptic tick**: vibration on Android, and on iPhone (iOS 18 and newer) a trick with a hidden switch control. The hold button ticks while you hold and gives a double tap when done.
+For demos, every account-setup step has a **Skip** button (top right) that fills in sample details for anything left empty and jumps to the end of sign-up. Every number comes from the person's own answers, not made-up statistics. Each screen's title arrives first and the options follow one by one; going back slides the other way. Taps give a light **haptic tick**: vibration on Android, and on iPhone (iOS 18 and newer) a trick with a hidden switch control. The hold button ticks while you hold and gives a double tap when done.
 
 ## Look and feel
 
