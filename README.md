@@ -60,6 +60,10 @@ Your profile (set up once, editable on the Me tab) covers:
 8. **Feedback after the ride**: rate it privately (Great / Okay / Not for me / They didn't show up). Then choose whether to ride together again and whether to share contacts (Telegram, Instagram or phone).
 9. **Become friends**: a second ride or a contact swap only happens if **both** people say yes. If only one does, they get a gentle "no second ride this time" note after a couple of days instead of waiting forever. Nobody is told who said what.
 
+## Legal pages
+
+Draft **Privacy Policy** (`prototype/privacy.html`, at `/privacy`) and **Terms of Use** (`prototype/terms.html`, at `/terms`), written in plain words for 16 to 18-year-olds and following Singapore's PDPA. They're linked from the last sign-up step. Still to do: add the contact email for the Data Protection Officer, and have someone with legal knowledge review them before launch.
+
 ## Why it's low-risk to try
 
 You're already on your way to school or work. If the other person runs late, gets sick or doesn't show, you've lost nothing: you still got where you were going. That makes it much easier to say yes than to a normal meetup.

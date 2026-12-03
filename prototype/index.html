@@ -679,7 +679,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 const START_AS = "existing";
 // Carriage is for JC students only: everyone is 16–18, and only meets other JC students
 const JC_MIN = 16, JC_MAX = 18;
-const BUILD = "29 Nov, 21:47";                 // when this version was made; build.py fills it in
+const BUILD = "3 Dec, 21:34";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2850,6 +2850,7 @@ Object.assign(screens, {
         ${rule("Report anything that feels off", "Block or report is always one tap away. We look at every report.")}
       </ol>
       <label class="agree"><input type="checkbox" id="ob-agree" ${state.agree ? "checked" : ""}> I agree to the Carriage community rules</label>
+      <p class="small muted">By creating an account, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       <div class="spacer"></div>
       <button class="btn" data-obnext="27" ${state.agree ? "" : "disabled"}>Create my account</button>
     </main>`;
