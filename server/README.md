@@ -65,6 +65,16 @@ Without this, walks in navigation are straight lines. With it, they follow the s
 
 The server logs in to OneMap by itself and logs in again whenever the pass runs out (every 3 days). Walks it has worked out are reused for a week.
 
+## Signing in with Singpass (keys)
+
+Singpass checks that requests really come from Carriage using a pair of keys. The **private** halves are secrets; the server publishes only the **public** halves at `/.well-known/jwks.json`.
+
+1. On your own device, open **https://carriage-eob.pages.dev/keys.html**. It makes two keys right there in the browser and never sends them anywhere.
+2. In Cloudflare, open the `carriage-live` worker → **Settings** → **Variables and Secrets**, and add two **Secrets**: `AUTH_SIG_KEY` and `AUTH_ENC_KEY`, pasting each key from the page.
+3. Deploy, then open `/check`. It should say `"signInKeys": "ready: both keys saved"`, and `/.well-known/jwks.json` should list two keys (with no `"d"` in them).
+
+In the Singpass Developer Portal, the **JWKS endpoint** is `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json` and the **redirect URL** is `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`.
+
 ## Optional: only let your app use the server
 
 Once the app has its own website, add another variable called `ALLOWED_ORIGIN` with that site's address (for example `https://carriage.example.com`). Then only your app can use the server.
@@ -78,6 +88,8 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/train-alerts` | Whether MRT lines are running normally, and any delay messages |
 | `/search?q=dunman%20high%20school` | Places matching a school, building, address or postal code, with where they are (from OneMap, Singapore's official map; no key needed) |
 | `/walk?from=1.2995,103.8823&to=1.2993,103.8746` | Walking directions between two points: the route's shape and each turn (needs the OneMap secrets) |
+| `/.well-known/jwks.json` | Carriage's public keys for Singpass sign-in (never the private parts) |
+| `/auth/callback` | Where Singpass sends people back after signing in (being built) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
 
 Each bus has: the arrival time, minutes away, whether it's **tracked by GPS** or just from the timetable, how full it is (seats available, standing available, limited standing), and whether it's single-deck, double-deck or bendy.

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Carriage Key Maker</title>
+<link rel="stylesheet" href="/legal.css">
+<style>
+textarea { width: 100%; height: 150px; font: 13px/1.4 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; color: var(--fg); resize: vertical; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 12px 20px; background: var(--accent); color: #fff; cursor: pointer; }
+button.ghost { background: rgba(43,42,38,.07); color: var(--fg); }
+.key { display: grid; gap: 8px; margin: 22px 0; }
+.key b { font-size: 17px; }
+.done { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/">Carriage</a>
+  <h1>Key maker</h1>
+  <p>This makes the two secret keys Carriage needs to sign students in with Singpass. They're made <b>right here on your device</b> and never sent anywhere: not to Carriage, not to Claude, not to anyone.</p>
+  <p class="draft"><b>Treat these like passwords.</b> Copy each one straight into Cloudflare as a Secret. Don't paste them into a chat, an email, notes or GitHub. If you reload this page, you get new keys, which is fine as long as you save the new ones.</p>
+
+  <p id="status" class="muted">Making keys…</p>
+
+  <div class="key">
+    <b>1. AUTH_SIG_KEY</b>
+    <span class="muted">Signs Carriage's requests to Singpass.</span>
+    <textarea id="sig" readonly></textarea>
+    <button data-copy="sig">Copy AUTH_SIG_KEY</button>
+  </div>
+  <div class="key">
+    <b>2. AUTH_ENC_KEY</b>
+    <span class="muted">Opens the encrypted details Singpass sends back.</span>
+    <textarea id="enc" readonly></textarea>
+    <button data-copy="enc">Copy AUTH_ENC_KEY</button>
+  </div>
+  <button class="ghost" onclick="location.reload()">Make new keys</button>
+  <footer><a href="/">Back to Carriage</a></footer>
+</main>
+<script>
+// Makes two P-256 key pairs with the browser's own cryptography and shows the private halves (as JWK).
+// The helper server publishes only the public halves, at /.well-known/jwks.json.
+const kid = prefix => prefix + "-" + new Date().toISOString().slice(0, 10) + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+async function make(algorithm, usages, prefix) {
+  const pair = await crypto.subtle.generateKey({ name: algorithm, namedCurve: "P-256" }, true, usages);
+  const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  return JSON.stringify({ kty, crv, x, y, d, kid: kid(prefix) });
+}
+(async () => {
+  try {
+    document.getElementById("sig").value = await make("ECDSA", ["sign", "verify"], "sig");
+    document.getElementById("enc").value = await make("ECDH", ["deriveBits"], "enc");
+    document.getElementById("status").textContent = "Your two keys are ready.";
+  } catch (e) {
+    document.getElementById("status").textContent = "This browser couldn't make keys. Try Safari or Chrome, updated to the latest version.";
+  }
+})();
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const box = document.getElementById(b.dataset.copy);
+  try { await navigator.clipboard.writeText(box.value); } catch (err) { box.select(); document.execCommand("copy"); }
+  b.textContent = "Copied ✓"; b.classList.add("ghost");
+});
+</script>
+</body>
+</html>

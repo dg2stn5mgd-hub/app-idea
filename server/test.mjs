@@ -129,4 +129,18 @@ globalThis.fetch = async () => new Response(JSON.stringify({ error: "Invalid ema
 r = await worker.fetch(new Request("https://live.example.com/check"), { LTA_ACCOUNT_KEY: "k", ONEMAP_EMAIL: "a@b.c", ONEMAP_PASSWORD: "x" }, {});
 assert.match((await r.json()).walkingDirections, /answered 400: Invalid email or password/, "shows OneMap's reason");
 
+// Sign-in keys: only the public halves are published, never "d" (the private part)
+const priv = (kid, x, y) => JSON.stringify({ kty: "EC", crv: "P-256", x, y, d: "SECRET-PART", kid });
+const keyEnv = { AUTH_SIG_KEY: priv("sig-1", "xs", "ys"), AUTH_ENC_KEY: " " + priv("enc-1", "xe", "ye") + "\n" };
+r = await worker.fetch(new Request("https://live.example.com/.well-known/jwks.json"), keyEnv, {});
+body = await r.json();
+assert.equal(r.status, 200);
+assert.deepEqual(body.keys, [{ kty: "EC", crv: "P-256", x: "xs", y: "ys", kid: "sig-1", use: "sig", alg: "ES256" },
+  { kty: "EC", crv: "P-256", x: "xe", y: "ye", kid: "enc-1", use: "enc", alg: "ECDH-ES+A256KW" }]);
+assert.ok(!JSON.stringify(body).includes("SECRET-PART"), "never publishes the private part");
+r = await worker.fetch(new Request("https://live.example.com/.well-known/jwks.json"), { AUTH_SIG_KEY: "not json" }, {});
+assert.deepEqual((await r.json()).keys, []);
+r = await worker.fetch(new Request("https://live.example.com/auth/callback?code=abc"), {}, {});
+assert.equal(r.status, 200); assert.match(await r.text(), /Signed in with Singpass/);
+
 console.log("All server checks passed.");

@@ -10,6 +10,8 @@
 //   GET /search?q=dunman%20high%20school   find a place: name, address and where it is
 //   GET /walk?from=1.2995,103.8823&to=1.2993,103.8746   walking directions along the streets (OneMap)
 //   GET /check                             is the saved key OK? (never shows the key itself)
+//   GET /.well-known/jwks.json             Carriage's public keys, for signing in with Singpass
+//   GET /auth/callback                     where Singpass sends people back after they sign in (being built)
 
 const DATAMALL = "https://datamall2.mytransport.sg/ltaodataservice";
 const ONEMAP_SEARCH = "https://www.onemap.gov.sg/api/common/elastic/search";
@@ -27,6 +29,8 @@ export default {
     if (request.method === "OPTIONS") return reply(null, 204, env);
     if (request.method !== "GET") return reply({ error: "Use GET." }, 405, env);
     if (url.pathname === "/check") return await check(env);
+    if (url.pathname === "/.well-known/jwks.json") return jwks(env);
+    if (url.pathname === "/auth/callback") return authCallback(url);
     if (url.pathname === "/search") {
       try { return await search(url, env, ctx); }
       catch (e) { return reply({ error: "Couldn't reach OneMap. Try again in a moment.", detail: String(e && e.message || e) }, 502, env); }
@@ -133,6 +137,32 @@ function decodePolyline(str) {
   return pts;
 }
 
+// Signing in with Singpass. The two private keys are saved as secrets AUTH_SIG_KEY (signs our requests)
+// and AUTH_ENC_KEY (opens the encrypted answers). They were made on the owner's own device with the key
+// maker page, so they never travel anywhere else. Here we publish only their public halves.
+function publicKey(secret, use, alg) {
+  if (!secret) return null;
+  let k;
+  try { k = JSON.parse(String(secret).trim()); } catch (e) { return null; }
+  if (k.kty !== "EC" || k.crv !== "P-256" || !k.x || !k.y) return null;
+  return { kty: "EC", crv: "P-256", x: k.x, y: k.y, kid: k.kid, use, alg };
+}
+const authKeys = env => [publicKey(env.AUTH_SIG_KEY, "sig", "ES256"), publicKey(env.AUTH_ENC_KEY, "enc", "ECDH-ES+A256KW")].filter(Boolean);
+function jwks(env) {
+  return new Response(JSON.stringify({ keys: authKeys(env) }), {
+    headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" },
+  });
+}
+// After someone signs in, Singpass sends them here. The full sign-in is the next step to build.
+function authCallback(url) {
+  const done = url.searchParams.has("code");
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carriage</title><body style="font:17px/1.5 -apple-system,system-ui,sans-serif;background:#faf6ee;color:#2b2a26;padding:40px 20px;text-align:center">
+<h1 style="font-size:26px">${done ? "Signed in with Singpass" : "Singpass sign-in"}</h1>
+<p>Signing in with Singpass is still being set up for Carriage.</p><p><a href="https://carriage-eob.pages.dev" style="color:#2f6b4f">Back to Carriage</a></p>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
 // OneMap answers in capitals: "DUNMAN HIGH SCHOOL" -> "Dunman High School"
 const titleCase = t => String(t).toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\bSingapore (\d{6})\b/, "Singapore $1");
 
@@ -168,6 +198,8 @@ async function check(env) {
     ltaAnswers: { busArrival: bus, trainAlerts: train },
     placeSearch: places === 200 ? "working" : `OneMap answered ${places}`,
     walkingDirections: walking,
+    signInKeys: authKeys(env).length === 2 ? "ready: both keys saved"
+      : `missing: add ${[env.AUTH_SIG_KEY && publicKey(env.AUTH_SIG_KEY) ? "" : "AUTH_SIG_KEY", env.AUTH_ENC_KEY && publicKey(env.AUTH_ENC_KEY) ? "" : "AUTH_ENC_KEY"].filter(Boolean).join(" and ")} as secrets (from the key maker page)`,
     notes,
     advice: ok ? "All good: LTA accepts the key. Try /arrivals?stop=92071."
       : bus === 401 || bus === 403 ? "LTA doesn't accept this key. Compare the length and first/last characters with the key in LTA's email. If they match, the key may not be switched on yet: wait an hour, or check LTA's email for an activation step."
