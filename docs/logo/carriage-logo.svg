@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <!-- Carriage logo: a "c" drawn like an MRT line, with a station at each end -->
+  <rect width="240" height="240" fill="#faf6ee"/>
+  <path d="M168 78 A62 62 0 1 0 168 162" fill="none" stroke="#2f6b4f" stroke-width="26" stroke-linecap="round"/>
+  <circle cx="168" cy="78" r="18" fill="#faf6ee" stroke="#2f6b4f" stroke-width="9"/>
+  <circle cx="168" cy="162" r="18" fill="#e07a5f" stroke="#faf6ee" stroke-width="5"/>
+</svg>

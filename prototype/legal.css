@@ -4,7 +4,7 @@
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 680px; margin: 0 auto; padding: 28px 16px 64px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--fg); text-decoration: none; }
-.logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(150deg, #4f9a73, var(--accent)); color: #fff; display: grid; place-items: center; }
+.logo { width: 30px; height: 30px; border-radius: 9px; border: 1px solid rgba(43,42,38,.08); }
 h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; margin: 28px 0 6px; }
 h2 { font-size: 21px; letter-spacing: -0.02em; margin: 34px 0 8px; }
 p, li { color: #3d3b35; }

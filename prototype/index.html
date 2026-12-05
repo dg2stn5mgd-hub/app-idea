@@ -187,6 +187,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, .chip:focus-vis
 .card.faded { opacity: 0.7; }
 .actions { flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 20px; letter-spacing: -0.02em; }
+svg.logo { background: none !important; padding: 0; border: 1px solid rgba(43,42,38,.08); }
 .logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(150deg, var(--accent-light), var(--accent)); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .search { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
 .search .place-btn { box-shadow: none; background: var(--fill); }
@@ -679,7 +680,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 const START_AS = "existing";
 // Carriage is for JC students only: everyone is 16–18, and only meets other JC students
 const JC_MIN = 16, JC_MAX = 18;
-const BUILD = "3 Dec, 21:34";                 // when this version was made; build.py fills it in
+const BUILD = "5 Dec, 15:34";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2100,7 +2101,7 @@ const screens = {
     const eco = r ? co2Saved(r) : 0;
     return `
     <main class="fade">
-      <div class="brand"><span class="logo">C</span><b>Carriage</b></div>
+      <div class="brand"><svg class="logo" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" fill="#faf6ee"/><path d="M168 78 A62 62 0 1 0 168 162" fill="none" stroke="#2f6b4f" stroke-width="26" stroke-linecap="round"/><circle cx="168" cy="78" r="18" fill="#faf6ee" stroke="#2f6b4f" stroke-width="9"/><circle cx="168" cy="162" r="18" fill="#e07a5f" stroke="#faf6ee" stroke-width="5"/></svg><b>Carriage</b></div>
       ${state.booked && state.booked.stage !== "booked" ? rideCard() : `<h1 class="hello">${hello}<span>Where are you heading?</span></h1>`}
       ${installTip()}
       <div class="search">
@@ -2651,7 +2652,7 @@ Object.assign(screens, {
   },
   62() {
     return `${storyTop(61)}<main class="story hold-screen">
-      <div class="s-center"><span class="brand"><span class="logo">C</span><b>Carriage</b></span><p class="muted small" id="hold-hint">Press and hold</p></div>
+      <div class="s-center"><span class="brand"><svg class="logo" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" fill="#faf6ee"/><path d="M168 78 A62 62 0 1 0 168 162" fill="none" stroke="#2f6b4f" stroke-width="26" stroke-linecap="round"/><circle cx="168" cy="78" r="18" fill="#faf6ee" stroke="#2f6b4f" stroke-width="9"/><circle cx="168" cy="162" r="18" fill="#e07a5f" stroke="#faf6ee" stroke-width="5"/></svg><b>Carriage</b></span><p class="muted small" id="hold-hint">Press and hold</p></div>
       <div class="s-center"><h2>Make your first wave count</h2><p class="muted">Promise you'll say hi when you meet. Hold to commit.</p></div>
       <div class="hold-wrap"><span class="hold-fill" id="hold-fill"></span><button class="hold-btn" id="hold-btn" aria-label="Press and hold to commit">👋</button></div>
     </main>`;
@@ -2727,7 +2728,7 @@ Object.assign(screens, {
   20() {
     return `<div class="top-gap"></div>
     <main class="story-hero">
-      <div class="brand"><span class="logo">C</span><b>Carriage</b></div>
+      <div class="brand"><svg class="logo" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" fill="#faf6ee"/><path d="M168 78 A62 62 0 1 0 168 162" fill="none" stroke="#2f6b4f" stroke-width="26" stroke-linecap="round"/><circle cx="168" cy="78" r="18" fill="#faf6ee" stroke="#2f6b4f" stroke-width="9"/><circle cx="168" cy="162" r="18" fill="#e07a5f" stroke="#faf6ee" stroke-width="5"/></svg><b>Carriage</b></div>
       <div class="hero-anim" aria-hidden="true">
         <div class="ha-line"></div>
         <span class="ha-stop" style="left:8%"></span><span class="ha-stop" style="left:36%"></span><span class="ha-stop" style="left:64%"></span><span class="ha-stop" style="left:92%"></span>
