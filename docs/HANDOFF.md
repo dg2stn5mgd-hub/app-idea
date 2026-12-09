@@ -20,13 +20,12 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
 ## Singpass setup (in progress)
 1. ✅ Business registered: **CARRIAGE LABS**, sole proprietorship, **UEN 53536748A** (owner: mother).
 2. ✅ Corppass: mother is admin; Issac has a user account; both were given the e-service "Singpass Developer Portal".
-3. 🟡 Singpass Developer Portal (developer.singpass.gov.sg, staging): a **Myinfo** app draft is saved. Step 1 (app details) is filled in: name Carriage, logo, purpose, use-case description, Education / General, both emails verified, site URL https://carriage-eob.pages.dev.
-   - ✅ carriage-live updated with the latest `server/worker.js` and both sign-in keys saved (9 Dec). Claude made the keys the same way keys.html does and sent them straight to Cloudflare, never shown. /check says `"signInKeys": "ready: both keys saved"`, and the JWKS endpoint lists two public keys.
-   - **Next:** the user fills in Step 2 Technical details in the portal:
-     - Redirect URL `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`
-     - JWKS endpoint `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json`
-     - Mobile app launch URL empty
-   - Then Step 3 data scopes: only **name** and **date of birth** (maybe sex). No NRIC, no address. Then submit (approval 1–2 weeks).
+3. ✅ Singpass Developer Portal (developer.singpass.gov.sg): the **staging** Myinfo app is submitted and **Active** (9 Dec). It was active straight away; staging uses mock test people (see "Test account" in the portal), not real Singpass users.
+   - **App ID (client ID): `wlWCJN3d7mtPT097UJni5GHJUgKOMeyw`** (not a secret). Portal label: STG-53536748A-LOGIN-Carria-wlWCJN.
+   - Myinfo **v5**, security profile **FAPI 2.0**, category Education – General.
+   - Redirect URL `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`; JWKS endpoint `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json`; no mobile app launch URL.
+   - Scopes: **openid** (default), **Principal Name** (name), **Date of Birth** (dob). Nothing else.
+   - carriage-live has the latest code and both sign-in keys (AUTH_SIG_KEY, AUTH_ENC_KEY), saved 9 Dec. Claude made them the same way keys.html does and sent them straight to Cloudflare, never shown. /check says `"signInKeys": "ready: both keys saved"`.
 4. ⬜ Build the real "Log in with Singpass" flow (FAPI 2.0: PAR, DPoP, PKCE, private_key_jwt; decrypt JWE ID token/userinfo with AUTH_ENC_KEY) using the client ID from the portal; test with staging test accounts.
 5. ⬜ Production: mother accepts the services agreement; apply once the design is polished.
 
