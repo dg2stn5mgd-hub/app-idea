@@ -129,6 +129,30 @@ globalThis.fetch = async () => new Response(JSON.stringify({ error: "Invalid ema
 r = await worker.fetch(new Request("https://live.example.com/check"), { LTA_ACCOUNT_KEY: "k", ONEMAP_EMAIL: "a@b.c", ONEMAP_PASSWORD: "x" }, {});
 assert.match((await r.json()).walkingDirections, /answered 400: Invalid email or password/, "shows OneMap's reason");
 
+// Place search with the OneMap login: sends the pass, and logs in again once if OneMap turns the old pass away
+logins = 0; calls = [];
+globalThis.fetch = async (url, opts = {}) => {
+  url = String(url); calls.push({ url, headers: opts.headers });
+  if (url.includes("getToken")) { logins++;
+    return new Response(JSON.stringify({ access_token: "fresh-pass", expiry_timestamp: String(Math.floor(Date.now() / 1000) + 3 * 86400) }), { status: 200 }); }
+  if (url.includes("elastic/search")) return opts.headers && opts.headers.Authorization === "fresh-pass"
+    ? new Response(JSON.stringify({ results: [{ SEARCHVAL: "DUNMAN HIGH SCHOOL", BUILDING: "DUNMAN HIGH SCHOOL", ADDRESS: "10 TANJONG RHU ROAD", POSTAL: "436895", LATITUDE: "1.2994", LONGITUDE: "103.8834" }] }), { status: 200 })
+    : new Response("Unauthorized", { status: 401 });
+  return new Response("{}", { status: 404 });
+};
+r = await worker.fetch(new Request("https://live.example.com/search?q=dunman%20high"), walkEnv, { waitUntil() {} });
+body = await r.json();
+assert.equal(r.status, 200, JSON.stringify(body));
+assert.equal(body.results[0].name, "Dunman High School");
+const searches = calls.filter(c => c.url.includes("elastic/search"));
+assert.equal(searches[0].headers.Authorization, "pass-1", "sends the pass it already has");
+assert.equal(searches[1].headers.Authorization, "fresh-pass", "logs in again after a 401 and retries once");
+assert.equal(logins, 1);
+r = await worker.fetch(new Request("https://live.example.com/check"), { LTA_ACCOUNT_KEY: "k", ...walkEnv }, {});
+assert.equal((await r.json()).placeSearch, "working", "the check searches with the login too");
+r = await worker.fetch(new Request("https://live.example.com/check"), { LTA_ACCOUNT_KEY: "k" }, {});
+assert.match((await r.json()).placeSearch, /401: it wants a login/, "explains a 401 when there's no OneMap login");
+
 // Sign-in keys: only the public halves are published, never "d" (the private part)
 const priv = (kid, x, y) => JSON.stringify({ kty: "EC", crv: "P-256", x, y, d: "SECRET-PART", kid });
 const keyEnv = { AUTH_SIG_KEY: priv("sig-1", "xs", "ys"), AUTH_ENC_KEY: " " + priv("enc-1", "xe", "ye") + "\n" };

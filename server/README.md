@@ -53,15 +53,15 @@ Put your worker address between the quotes, then run `python3 prototype/make_new
 
 **Note:** the claude.ai prototype links are locked down and can't fetch data from other websites, so they always show sample times. Live times work when the app runs from its own website or from the file on your computer.
 
-## Optional: walking directions along the streets (OneMap)
+## OneMap login: place search and walking directions
 
-Without this, walks in navigation are straight lines. With it, they follow the streets, with turns like "Turn right onto Fort Road". Only you need an account: the server uses it for everyone.
+OneMap now asks for a login for place search too (without one it answers 401), so the place search in the app needs this. It also makes walks in navigation follow the streets, with turns like "Turn right onto Fort Road" (without it, walks are straight lines). Only you need an account: the server uses it for everyone.
 
 1. Go to the OneMap API page, https://www.onemap.gov.sg/apidocs/, and click **Register**. Enter your email, open the email OneMap sends you, and choose a password. It's free.
 2. In Cloudflare, open the `carriage-live` worker, then **Settings**, then **Variables and Secrets**. Add two, both of type **Secret**:
    - `ONEMAP_EMAIL`: the email you registered with
    - `ONEMAP_PASSWORD`: your OneMap password
-3. Click **Deploy**, then open `/check`. It should say `"walkingDirections": "working: OneMap accepted the login"`.
+3. Click **Deploy**, then open `/check`. It should say `"walkingDirections": "working: OneMap accepted the login"` and `"placeSearch": "working"`.
 
 The server logs in to OneMap by itself and logs in again whenever the pass runs out (every 3 days). Walks it has worked out are reused for a week.
 
@@ -72,6 +72,8 @@ Singpass checks that requests really come from Carriage using a pair of keys. Th
 1. On your own device, open **https://carriage-eob.pages.dev/keys.html**. It makes two keys right there in the browser and never sends them anywhere.
 2. In Cloudflare, open the `carriage-live` worker → **Settings** → **Variables and Secrets**, and add two **Secrets**: `AUTH_SIG_KEY` and `AUTH_ENC_KEY`, pasting each key from the page.
 3. Deploy, then open `/check`. It should say `"signInKeys": "ready: both keys saved"`, and `/.well-known/jwks.json` should list two keys (with no `"d"` in them).
+
+The keys saved on 9 December 2026 were made by Claude in the same way and sent straight to Cloudflare through its API, without being shown or saved anywhere else. Cloudflare can't show a secret again once it's saved, so there's no other copy. That's fine: to replace the keys, make new ones and save them over the old ones. Singpass reads the public halves from the JWKS address, so it picks up new keys by itself.
 
 In the Singpass Developer Portal, the **JWKS endpoint** is `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json` and the **redirect URL** is `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`.
 
@@ -86,7 +88,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/arrivals?stop=92071&service=150` | The next 3 buses of service 150 at stop 92071 |
 | `/arrivals?stop=92071` | The next buses of every service at that stop |
 | `/train-alerts` | Whether MRT lines are running normally, and any delay messages |
-| `/search?q=dunman%20high%20school` | Places matching a school, building, address or postal code, with where they are (from OneMap, Singapore's official map; no key needed) |
+| `/search?q=dunman%20high%20school` | Places matching a school, building, address or postal code, with where they are (from OneMap, Singapore's official map; needs the OneMap secrets) |
 | `/walk?from=1.2995,103.8823&to=1.2993,103.8746` | Walking directions between two points: the route's shape and each turn (needs the OneMap secrets) |
 | `/.well-known/jwks.json` | Carriage's public keys for Singpass sign-in (never the private parts) |
 | `/auth/callback` | Where Singpass sends people back after signing in (being built) |

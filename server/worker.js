@@ -54,12 +54,19 @@ export default {
 // The key as LTA expects it: no spaces, line breaks or quote marks around it (easy to paste by accident)
 const cleanKey = env => String(env.LTA_ACCOUNT_KEY || "").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
 
-// Place search on OneMap. No key needed; if OneMap ever asks for one, add ONEMAP_TOKEN as a secret.
+// Place search on OneMap. OneMap now wants a login pass for searches too (without one it answers 401),
+// so this uses the same pass as walking directions (from ONEMAP_EMAIL and ONEMAP_PASSWORD), or ONEMAP_TOKEN if saved.
 async function search(url, env, ctx) {
   const q = (url.searchParams.get("q") || "").trim();
   if (q.length < 2 || q.length > 60) return reply({ error: "q must be 2 to 60 characters, like dunman high school or 436895." }, 400, env);
   const target = ONEMAP_SEARCH + "?" + new URLSearchParams({ searchVal: q, returnGeom: "Y", getAddrDetails: "Y", pageNum: "1" });
-  const data = await cachedJson(target, env.ONEMAP_TOKEN ? { Authorization: env.ONEMAP_TOKEN } : {}, 86400, ctx);
+  let data;
+  try { data = await cachedJson(target, await onemapAuth(env, false), 86400, ctx); }
+  catch (e) {
+    const canLogIn = !env.ONEMAP_TOKEN && env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD;
+    if (!canLogIn || !/answered 40[13]$/.test(String(e && e.message))) throw e;
+    data = await cachedJson(target, await onemapAuth(env, true), 86400, ctx);   // pass ran out early: log in again once
+  }
   const seen = new Set();
   const results = (data.results || []).map(r => ({
     name: titleCase(r.BUILDING && r.BUILDING !== "NIL" ? r.BUILDING : r.SEARCHVAL),
@@ -72,6 +79,9 @@ async function search(url, env, ctx) {
 // Walking directions from OneMap. Routing needs a OneMap account: the server logs in with the secrets
 // ONEMAP_EMAIL and ONEMAP_PASSWORD, and logs in again by itself when the pass runs out (every 3 days).
 let onemapPass = null;                       // { token, expires } kept while this copy of the server runs
+// The Authorization header for OneMap: a saved ONEMAP_TOKEN, else a pass from logging in, else nothing
+const onemapAuth = async (env, fresh) => env.ONEMAP_TOKEN ? { Authorization: env.ONEMAP_TOKEN }
+  : env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD ? { Authorization: await onemapToken(env, fresh) } : {};
 async function onemapToken(env, fresh) {
   if (!fresh && onemapPass && onemapPass.expires - Date.now() > 3600000) return onemapPass.token;
   const res = await fetch(ONEMAP_LOGIN, { method: "POST", headers: { "content-type": "application/json" },
@@ -138,8 +148,8 @@ function decodePolyline(str) {
 }
 
 // Signing in with Singpass. The two private keys are saved as secrets AUTH_SIG_KEY (signs our requests)
-// and AUTH_ENC_KEY (opens the encrypted answers). They were made on the owner's own device with the key
-// maker page, so they never travel anywhere else. Here we publish only their public halves.
+// and AUTH_ENC_KEY (opens the encrypted answers). They're made with the key maker page (or the same way by a
+// script that sends them straight to Cloudflare), never shown anywhere else. Here we publish only their public halves.
 function publicKey(secret, use, alg) {
   if (!secret) return null;
   let k;
@@ -175,14 +185,19 @@ async function check(env) {
     catch (e) { return "no answer"; }
   };
   const [bus, train] = await Promise.all([ask("/v3/BusArrival?BusStopCode=92071"), ask("/TrainServiceAlerts")]);
-  let places;
-  try { places = (await fetch(ONEMAP_SEARCH + "?searchVal=dunman%20high%20school&returnGeom=Y&getAddrDetails=Y&pageNum=1")).status; }
-  catch (e) { places = "no answer"; }
   let walking = "not set up: add ONEMAP_EMAIL and ONEMAP_PASSWORD as secrets";
   if (env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD) {
     try { await onemapToken(env, true); walking = "working: OneMap accepted the login"; }
     catch (e) { walking = String(e.message || e); }
   }
+  let places;
+  try {
+    const status = (await fetch(ONEMAP_SEARCH + "?searchVal=dunman%20high%20school&returnGeom=Y&getAddrDetails=Y&pageNum=1",
+      { headers: { ...(await onemapAuth(env, false)), accept: "application/json" } })).status;
+    places = status === 200 ? "working"
+      : status === 401 && !env.ONEMAP_TOKEN && !(env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD) ? "OneMap answered 401: it wants a login, so add ONEMAP_EMAIL and ONEMAP_PASSWORD as secrets"
+      : `OneMap answered ${status}`;
+  } catch (e) { places = String(e.message || e); }
   const notes = [];
   if (raw !== raw.trim()) notes.push("The saved key has spaces or line breaks at the start or end. This check removes them before asking LTA.");
   if (/["'“”‘’]/.test(raw)) notes.push("The saved key has quote marks around it. This check removes them before asking LTA.");
@@ -196,7 +211,7 @@ async function check(env) {
     keyEndsWith: "…" + key.slice(-2),
     ltaAcceptsKey: ok,
     ltaAnswers: { busArrival: bus, trainAlerts: train },
-    placeSearch: places === 200 ? "working" : `OneMap answered ${places}`,
+    placeSearch: places,
     walkingDirections: walking,
     signInKeys: authKeys(env).length === 2 ? "ready: both keys saved"
       : `missing: add ${[env.AUTH_SIG_KEY && publicKey(env.AUTH_SIG_KEY) ? "" : "AUTH_SIG_KEY", env.AUTH_ENC_KEY && publicKey(env.AUTH_ENC_KEY) ? "" : "AUTH_ENC_KEY"].filter(Boolean).join(" and ")} as secrets (from the key maker page)`,
