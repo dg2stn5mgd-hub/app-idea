@@ -69,6 +69,54 @@ const assert = require('assert');
   const ages = await p.evaluate(() => findMatches(state.commute).out.map(m => m.p.a));
   assert.ok(ages.length && ages.every(a => a >= 16 && a <= 18), 'everyone on the ride is a JC student aged 16-18');
   assert.deepEqual(errors, []);
+  // Verify with Singpass: the page runs at its real address, and a pretend helper plays Singpass's part
+  const site = 'https://carriage-eob.pages.dev', live = 'https://carriage-live.dg2stn5mgd.workers.dev';
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const sp = await ctx.newPage(); sp.on('pageerror', e => errors.push(e.message));
+  const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const dob17 = `${new Date().getFullYear() - 17}-01-02`;
+  let answer = 'singpass=h.' + b64u({ sub: 'u-1', name: 'WEI TING LEE', dob: dob17, age: 17, src: 'singpass-staging' }) + '.s';
+  await ctx.route(site + '/**', r => {
+    const path = new URL(r.request().url()).pathname, file = path === '/new-user' ? 'new-user.html' : path.slice(1);
+    try { r.fulfill({ body: require('fs').readFileSync(require('path').join(__dirname, file)), contentType: file.endsWith('.html') ? 'text/html' : undefined }); }
+    catch (e) { r.fulfill({ status: 404, body: '' }); }
+  });
+  await ctx.route(live + '/**', r => {
+    const u = new URL(r.request().url());
+    if (u.pathname !== '/auth/start') return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+    // (Playwright can't fake a cross-site redirect, so the pretend helper bounces back with a tiny page instead)
+    r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(u.searchParams.get('return') + '#' + answer)})</script>` });
+  });
+  const startSignup = async () => {
+    await sp.goto(site + '/new-user');
+    await sp.evaluate(() => { story.stage = 'jc1'; state.profile.phone = '91234567'; state.profile.otp = '123456'; state.interests.add('Gaming'); go(23); });
+  };
+  await startSignup();
+  assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
+  await sp.click('.sp-btn');
+  await sp.waitForSelector('.sp-done');
+  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\).*WEI TING LEE, 17/s);
+  assert.equal(await sp.evaluate(() => location.hash), '', 'the ticket is taken out of the address bar');
+  assert.deepEqual(await sp.evaluate(() => [state.step, story.stage, state.profile.phone, state.interests.has('Gaming')]), [23, 'jc1', '91234567', true], 'answers so far survive the trip to Singpass');
+  assert.ok(await sp.$eval('#ob-birthday', el => el.disabled && el.value), 'the birthday comes from Singpass and is locked');
+  assert.equal(await sp.inputValue('#ob-birthday'), dob17);
+  await sp.fill('#ob-name', 'Wei Ting'); await sp.selectOption('#ob-jc', 'Nanyang JC'); await sp.click('[data-obnext="23"]');
+  assert.equal(await sp.evaluate(() => state.step), 24, 'a verified 17-year-old carries on');
+  // Too old for Carriage: turned away, and typing another birthday doesn't get round it
+  answer = 'singpass-error=age';
+  await startSignup();
+  await sp.click('.sp-btn');
+  await sp.waitForSelector('.sp-err');
+  assert.match(await sp.textContent('.sp-err'), /not 16 to 18/);
+  await sp.fill('#ob-name', 'Kai Xin'); await sp.fill('#ob-birthday', dob17); await sp.dispatchEvent('#ob-birthday', 'change');
+  await sp.selectOption('#ob-jc', 'Nanyang JC'); await sp.click('[data-obnext="23"]');
+  assert.equal(await sp.evaluate(() => state.step), 23, 'Singpass said no, so a typed birthday is not enough');
+  answer = 'singpass-error=cancelled';
+  await startSignup();
+  await sp.click('.sp-btn');
+  await sp.waitForSelector('.sp-err');
+  assert.match(await sp.textContent('.sp-err'), /cancelled/);
+  assert.deepEqual(errors, []);
   console.log('All app checks passed.');
   await b.close();
 })().catch(e => { console.log('FAILED:', e.message); process.exit(1); });

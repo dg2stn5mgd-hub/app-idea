@@ -77,6 +77,23 @@ The keys saved on 9 December 2026 were made by Claude in the same way and sent s
 
 In the Singpass Developer Portal, the **JWKS endpoint** is `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json` and the **redirect URL** is `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`.
 
+## Verify with Singpass (sign-up)
+
+The code is in `singpass.js` (Myinfo v5, FAPI 2.0: pushed authorization request, PKCE, DPoP, private_key_jwt, encrypted ID token and userinfo). It asks Singpass only for **name** and **date of birth**, once at sign-up, and lets through only 16 to 18-year-olds.
+
+1. The app's **Verify with Singpass** button (on "About you") saves the sign-up answers so far and opens `/auth/start?return=<the sign-up page>`.
+2. The server sends the person to Singpass, and Singpass sends them back to `/auth/callback`. A short-lived encrypted cookie remembers the sign-in in between.
+3. The server checks everything, then sends them back to the app: `#singpass=<ticket>` (name, date of birth, age and Singpass ID, signed by the server so it can trust it later), or `#singpass-error=age | cancelled | unavailable | failed`. Someone outside 16 to 18 gets `age` and none of their details.
+
+Settings:
+- Secrets `AUTH_SIG_KEY`, `AUTH_ENC_KEY` (above) and `AUTH_SESSION_KEY` (32 random bytes in base64url: locks the cookie and signs tickets).
+- Optional variables `SINGPASS_ISSUER` and `SINGPASS_CLIENT_ID`. They default to **staging** (`https://stg-id.singpass.gov.sg/fapi`) and the staging App ID. For production, set `SINGPASS_ISSUER` to `https://id.singpass.gov.sg/fapi` and `SINGPASS_CLIENT_ID` to the production App ID, and set `SINGPASS_TESTING` to `false` in the app.
+- `/check` shows `"singpass": "ready: staging, app wlWCJN…"` when everything is in place.
+
+Testing in staging uses Singpass's Myinfo test people (docs: Testing → Myinfo test personas). Log in with the person's NRIC and the shared test password from that page. In the 4 Oct 2026 list, `S7790714I` and `S7790610Z` are 17, and `S7790693B` is 20 (should be turned away).
+
+Each Myinfo sign-in is charged (Myinfo Standard tier). Prices are on the Singpass Developer Portal's Billing page.
+
 ## Optional: only let your app use the server
 
 Once the app has its own website, add another variable called `ALLOWED_ORIGIN` with that site's address (for example `https://carriage.example.com`). Then only your app can use the server.
@@ -91,7 +108,8 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/search?q=dunman%20high%20school` | Places matching a school, building, address or postal code, with where they are (from OneMap, Singapore's official map; needs the OneMap secrets) |
 | `/walk?from=1.2995,103.8823&to=1.2993,103.8746` | Walking directions between two points: the route's shape and each turn (needs the OneMap secrets) |
 | `/.well-known/jwks.json` | Carriage's public keys for Singpass sign-in (never the private parts) |
-| `/auth/callback` | Where Singpass sends people back after signing in (being built) |
+| `/auth/start?return=…` | Starts Verify with Singpass and sends the person to Singpass |
+| `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
 
 Each bus has: the arrival time, minutes away, whether it's **tracked by GPS** or just from the timetable, how full it is (seats available, standing available, limited standing), and whether it's single-deck, double-deck or bendy.

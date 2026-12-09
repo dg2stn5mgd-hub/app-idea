@@ -11,7 +11,10 @@
 //   GET /walk?from=1.2995,103.8823&to=1.2993,103.8746   walking directions along the streets (OneMap)
 //   GET /check                             is the saved key OK? (never shows the key itself)
 //   GET /.well-known/jwks.json             Carriage's public keys, for signing in with Singpass
-//   GET /auth/callback                     where Singpass sends people back after they sign in (being built)
+//   GET /auth/start?return=<Carriage page>  verify a student with Singpass (name and date of birth): see singpass.js
+//   GET /auth/callback                     where Singpass sends people back after they sign in
+
+import { authStart, authCallback, signInStatus } from "./singpass.js";
 
 const DATAMALL = "https://datamall2.mytransport.sg/ltaodataservice";
 const ONEMAP_SEARCH = "https://www.onemap.gov.sg/api/common/elastic/search";
@@ -30,7 +33,8 @@ export default {
     if (request.method !== "GET") return reply({ error: "Use GET." }, 405, env);
     if (url.pathname === "/check") return await check(env);
     if (url.pathname === "/.well-known/jwks.json") return jwks(env);
-    if (url.pathname === "/auth/callback") return authCallback(url);
+    if (url.pathname === "/auth/start") return authStart(request, env);
+    if (url.pathname === "/auth/callback") return authCallback(request, env);
     if (url.pathname === "/search") {
       try { return await search(url, env, ctx); }
       catch (e) { return reply({ error: "Couldn't reach OneMap. Try again in a moment.", detail: String(e && e.message || e) }, 502, env); }
@@ -163,16 +167,6 @@ function jwks(env) {
     headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" },
   });
 }
-// After someone signs in, Singpass sends them here. The full sign-in is the next step to build.
-function authCallback(url) {
-  const done = url.searchParams.has("code");
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Carriage</title><body style="font:17px/1.5 -apple-system,system-ui,sans-serif;background:#faf6ee;color:#2b2a26;padding:40px 20px;text-align:center">
-<h1 style="font-size:26px">${done ? "Signed in with Singpass" : "Singpass sign-in"}</h1>
-<p>Signing in with Singpass is still being set up for Carriage.</p><p><a href="https://carriage-eob.pages.dev" style="color:#2f6b4f">Back to Carriage</a></p>`,
-    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-}
-
 // OneMap answers in capitals: "DUNMAN HIGH SCHOOL" -> "Dunman High School"
 const titleCase = t => String(t).toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\bSingapore (\d{6})\b/, "Singapore $1");
 
@@ -213,6 +207,7 @@ async function check(env) {
     ltaAnswers: { busArrival: bus, trainAlerts: train },
     placeSearch: places,
     walkingDirections: walking,
+    singpass: await signInStatus(env),
     signInKeys: authKeys(env).length === 2 ? "ready: both keys saved"
       : `missing: add ${[env.AUTH_SIG_KEY && publicKey(env.AUTH_SIG_KEY) ? "" : "AUTH_SIG_KEY", env.AUTH_ENC_KEY && publicKey(env.AUTH_ENC_KEY) ? "" : "AUTH_ENC_KEY"].filter(Boolean).join(" and ")} as secrets (from the key maker page)`,
     notes,

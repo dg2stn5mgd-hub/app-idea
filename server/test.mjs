@@ -165,6 +165,9 @@ assert.ok(!JSON.stringify(body).includes("SECRET-PART"), "never publishes the pr
 r = await worker.fetch(new Request("https://live.example.com/.well-known/jwks.json"), { AUTH_SIG_KEY: "not json" }, {});
 assert.deepEqual((await r.json()).keys, []);
 r = await worker.fetch(new Request("https://live.example.com/auth/callback?code=abc"), {}, {});
-assert.equal(r.status, 200); assert.match(await r.text(), /Signed in with Singpass/);
+assert.equal(r.status, 400); assert.match(await r.text(), /expired/, "no sign-in in progress: says it timed out");
 
 console.log("All server checks passed.");
+
+// Signing in with Singpass has its own checks
+await import("./test-singpass.mjs");

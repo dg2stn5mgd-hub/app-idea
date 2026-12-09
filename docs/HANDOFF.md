@@ -26,20 +26,24 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
    - Redirect URL `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`; JWKS endpoint `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json`; no mobile app launch URL.
    - Scopes: **openid** (default), **Principal Name** (name), **Date of Birth** (dob). Nothing else.
    - carriage-live has the latest code and both sign-in keys (AUTH_SIG_KEY, AUTH_ENC_KEY), saved 9 Dec. Claude made them the same way keys.html does and sent them straight to Cloudflare, never shown. /check says `"signInKeys": "ready: both keys saved"`.
-4. ⬜ Build the real "Log in with Singpass" flow (FAPI 2.0: PAR, DPoP, PKCE, private_key_jwt; decrypt JWE ID token/userinfo with AUTH_ENC_KEY) using the client ID from the portal; test with staging test accounts.
+4. 🟡 **Verify with Singpass** is built and live (9 Dec), in staging. See server/README.md, "Verify with Singpass".
+   - Server: `server/singpass.js` (routes /auth/start and /auth/callback; tests in `server/test-singpass.mjs`, run by `node server/test.mjs`). New secret **AUTH_SESSION_KEY**, saved by Claude through the API. Real Singpass staging accepted our pushed authorization request (keys, JWKS and App ID all good).
+   - App: the "About you" step (23) has Singpass's official black "Verify with Singpass" button (`prototype/vendor/singpass/`). Answers so far are kept in sessionStorage for the trip to Singpass. On return, the name and age show as verified and the birthday is locked. If Singpass says they're outside 16–18, they can't continue. `SINGPASS_TESTING = true` shows a "test accounts only" note. Still optional for now (manual birthday works) because real students can't verify until production.
+   - **Next:** the user tests on their iPad with a test person: S7790714I (17), S7790610Z (17), S7790693B (20, should be turned away), password from the docs' Myinfo test personas page. Then think about making Singpass replace the phone + code steps.
+   - Singpass charges per Myinfo sign-in (Myinfo Standard tier; prices on the portal's Billing page), so it's used once at sign-up, not on every login.
 5. ⬜ Production: mother accepts the services agreement; apply once the design is polished.
 
 ## Cloudflare access for Claude
-- Sessions should run in the Claude environment **app-idea**. It holds a Cloudflare API token as a network secret for `api.cloudflare.com` (Claude never sees it; the proxy adds it), and allows `carriage-live.dg2stn5mgd.workers.dev` so Claude can test the helper.
+- Sessions should run in the Claude environment **app-idea**. It holds a Cloudflare API token as a network secret for `api.cloudflare.com` (Claude never sees it; the proxy adds it), and allows `carriage-live.dg2stn5mgd.workers.dev` (to test the helper), `docs.developer.singpass.gov.sg` and `2816701917-files.gitbook.io` (Singpass docs and their downloads: button assets, test-person list), and `stg-id.singpass.gov.sg` (Singpass staging). Singpass's staging login page is on `login.stg-id.singpass.gov.sg`, which is not allowed.
 - Token "Claude carriage-live": "Edit Cloudflare Workers" template, expires 9 March 2027. It reaches only the Cloudflare account that has carriage-live and the carriage Pages site (the dg2stn5mgd Hide My Email login). Find the account ID with `GET /client/v4/accounts`.
-- Deploy code only (keeps settings and secrets): `PUT /client/v4/accounts/{account}/workers/scripts/carriage-live/content` with a multipart form: `metadata={"main_module":"worker.js"}` and the file `worker.js`. Set a secret: `PUT .../scripts/carriage-live/secrets` with `{name, text, type: "secret_text"}`, piping the value in so it's never printed.
+- Deploy code only (keeps settings and secrets): `PUT /client/v4/accounts/{account}/workers/scripts/carriage-live/content` with a multipart form: `metadata={"main_module":"worker.js"}` and **both** files, `worker.js` and `singpass.js` (each `type=application/javascript+module`). Set a secret: `PUT .../scripts/carriage-live/secrets` with `{name, text, type: "secret_text"}`, piping the value in so it's never printed.
 - Watch out: the user also has a second, empty Cloudflare account (a different Hide My Email login). The first token was made there by mistake and may still exist; it can be deleted. Cloudflare's menu no longer has "My Profile": API tokens are at dash.cloudflare.com/profile/api-tokens.
 
 ## The plan to launch (agreed 9 Dec 2026; JC orientation is around February, so steps 1 and 2 run side by side)
 **Big gap:** there is no real server yet. Every phone runs its own made-up world (fake riders, waves and chats stored only on that phone), so two real phones can't see each other. Removing the fake people needs the real server first.
 
 1. **Logistics (mostly Claude building)**
-   - Singpass sign-in (FAPI 2.0, staging first; tested with a mock Singpass person). **In progress.**
+   - Singpass sign-in (FAPI 2.0, staging first). **Built; waiting for the user's test with a Singpass test person.**
    - Real server: database for accounts (Cloudflare D1 on the existing account), saved profiles, matching real people on the same train, waves, chats, reminder notifications (Web Push).
      - Store only what's needed: Singpass `sub` (unique to Carriage, not NRIC), name, date of birth (marked verified), plus profile, commute, interests, waves, chats. No NRIC, no address.
      - The Cloudflare token needs **D1: Edit** added before Claude can create the database (the user edits the token's Account policy; the token value stays the same).

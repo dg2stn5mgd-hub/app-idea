@@ -70,7 +70,7 @@ You're already on your way to school or work. If the other person runs late, get
 
 ## Safety rules (from day one)
 
-- **JC students only:** sign-up asks which JC you're in (from a list) and only accepts ages 16 to 18, and everyone only ever meets other JC students. (Real ages and identities will come from Singpass.)
+- **JC students only:** sign-up asks which JC you're in (from a list) and only accepts ages 16 to 18, and everyone only ever meets other JC students. On "About you", **Verify with Singpass** confirms the student's real name and age (only name and date of birth are asked for, never the NRIC), and anyone outside 16 to 18 is turned away. Singpass is still in testing, so only Singpass's test accounts work until the real version is approved.
 - Nobody can see your stations or your time until you both wave.
 - Matches show only the part of the ride you share, never your full route.
 - Block and report are always one tap away.
