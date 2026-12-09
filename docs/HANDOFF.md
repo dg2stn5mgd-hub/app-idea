@@ -35,6 +35,24 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
 - Deploy code only (keeps settings and secrets): `PUT /client/v4/accounts/{account}/workers/scripts/carriage-live/content` with a multipart form: `metadata={"main_module":"worker.js"}` and the file `worker.js`. Set a secret: `PUT .../scripts/carriage-live/secrets` with `{name, text, type: "secret_text"}`, piping the value in so it's never printed.
 - Watch out: the user also has a second, empty Cloudflare account (a different Hide My Email login). The first token was made there by mistake and may still exist; it can be deleted. Cloudflare's menu no longer has "My Profile": API tokens are at dash.cloudflare.com/profile/api-tokens.
 
+## The plan to launch (agreed 9 Dec 2026; JC orientation is around February, so steps 1 and 2 run side by side)
+**Big gap:** there is no real server yet. Every phone runs its own made-up world (fake riders, waves and chats stored only on that phone), so two real phones can't see each other. Removing the fake people needs the real server first.
+
+1. **Logistics (mostly Claude building)**
+   - Singpass sign-in (FAPI 2.0, staging first; tested with a mock Singpass person). **In progress.**
+   - Real server: database for accounts (Cloudflare D1 on the existing account), saved profiles, matching real people on the same train, waves, chats, reminder notifications (Web Push).
+     - Store only what's needed: Singpass `sub` (unique to Carriage, not NRIC), name, date of birth (marked verified), plus profile, commute, interests, waves, chats. No NRIC, no address.
+     - The Cloudflare token needs **D1: Edit** added before Claude can create the database (the user edits the token's Account policy; the token value stays the same).
+   - Safety plan: who reads reports and blocks, how fast, what gets someone banned. Written down (schools and parents will ask).
+   - Legal: contact email and a named Data Protection Officer (PDPA) in the Privacy Policy; someone with legal knowledge reviews Terms and Privacy.
+   - Real web address and email (e.g. carriage.sg / hello@carriage.sg, registered to CARRIAGE LABS) instead of carriage-eob.pages.dev.
+   - Costs: does Singpass charge for production use? Web app on the home screen (free) or App Store (US$99/year plus extra work)?
+   - School: get a teacher or student council at Nanyang JC on board to promote at orientation.
+2. **Look professional (the user leads)**: Figma for app screens, Canva for posters and Instagram (Claude has Canva). One consistent design system: colours, fonts, icons, logo.
+3. **Testing**: remove the fake people; test sign-up and everything else; a real beta with 10–20 friends on one MRT line for a week or two; iPhone and Android, old and new. Apply for Singpass **production** at the start of this step (mother accepts the agreement; approval can take 1–2 weeks).
+4. **Launch**: posters, Instagram/TikTok and a landing page for orientation; one line or one school first.
+5. **After launch**: check reports daily, collect feedback, fix bugs quickly.
+
 ## Other pending ideas
 - Redesign for a more professional look (the user's next priority after Singpass).
 - Real backend (accounts, matching between real users, push notifications), school buy-in, launch plan. See the "what else do I need" discussion summarized in README.
