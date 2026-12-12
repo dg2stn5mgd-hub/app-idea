@@ -17,6 +17,13 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
 - Sign-up is a SocialLite-style story (screens 51–63; the "Where are you at?" year question, screen 50, was removed 12 Dec) then account setup (the school is fixed to Nanyang JC · JC1, no JC list; the commute ends at Nanyang Junior College, 128 Serangoon Ave 3) with a Skip button for demos. Booked rides go through stages (ticket → night before → ride morning → walking → meeting → riding → rating), with "Prototype: skip ahead" buttons.
 - Draft legal pages: /privacy and /terms (contact email still "[to be added]").
 
+## Two chats at once: who does what (agreed 12 Dec)
+The user runs two Claude chats on this same branch. To avoid clashing:
+- **"Singpass setup continuation"** chat: the server (`server/`: worker, Singpass, accounts, database), the Singpass production application and its User Journey slides, and the account code in the app (the "Your Carriage account" block, `startSingpass` / `backFromSingpass`, Me tab account card).
+- **"work on this now carriage"** chat: the sign-up story and screens, NYJC orientation wording, the look and design, posters.
+- Both: `git fetch` and merge the latest branch before starting and again before pushing; run `node server/test.mjs` and `NODE_PATH=$(npm root -g) node prototype/test.js` before every push; never force-push; set `CACHE` in `prototype/sw.js` to one more than the latest on the branch; rebuild with `python3 prototype/build.py` after merging (the built files always conflict, so just rebuild them).
+- If a change needs the other chat's files, say so in this note instead of editing them.
+
 ## Singpass setup (in progress)
 1. ✅ Business registered: **CARRIAGE LABS**, sole proprietorship, **UEN 53536748A** (owner: mother).
 2. ✅ Corppass: mother is admin; Issac has a user account; both were given the e-service "Singpass Developer Portal".
