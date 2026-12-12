@@ -676,7 +676,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 10:05";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 13:18";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2973,13 +2973,15 @@ async function createAccount() {
   if (state.saving) return;
   state.saving = true; render();
   try {
-    const out = await api("POST", "/api/account", { ticket: state.profile.verified.ticket, ...accountBody() });
+    // The OG code comes from the "Got your OG code?" step (state.profile.ogCode), once that step exists
+    const out = await api("POST", "/api/account", { ticket: state.profile.verified.ticket, code: state.profile.ogCode || undefined, ...accountBody() });
     store(ACCOUNT_SAVE, out.token); keepCommute();
     state.account = out.me; synced = JSON.stringify(accountBody());
     state.saving = false; go(28);
   } catch (e) {
     state.saving = false;
     if (e.code === "ticket") { state.profile.verified = null; state.profile.birthday = ""; go(23); toast("Your Singpass check ran out. Please verify again."); }
+    else if (/^code_/.test(e.code || "") && screens[29]) { state.codeError = e.message; state.profile.og = ""; go(29); }   // back to the OG code step
     else { render(); toast(e.message); }
   }
 }
@@ -3000,7 +3002,7 @@ async function loadAccount() {
 function useAccount(me) {
   const pf = state.profile, p = me.profile || {}, prefs = me.prefs || {};
   state.account = me;
-  Object.assign(pf, { name: me.firstName, birthday: me.dob, gender: p.gender || "", school: p.school || JC_NAME, schoolType: p.schoolType || "Junior college", bio: p.bio || "",
+  Object.assign(pf, { name: me.firstName, birthday: me.dob, gender: p.gender || "", school: p.school || JC_NAME, schoolType: p.schoolType || "Junior college", bio: p.bio || "", og: me.og || "",
     verified: { name: me.verified.name, dob: me.dob, age: me.age, test: me.verified.test } });
   Object.assign(state, { age: me.age, minAge: prefs.minAge || JC_MIN, maxAge: prefs.maxAge || JC_MAX, window: prefs.window || 10 });
   if (me.interests && me.interests.length) state.interests = new Set(me.interests);

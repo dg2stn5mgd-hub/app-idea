@@ -7,7 +7,7 @@ import { localD1 } from "./d1-local.mjs";
 
 const HOST = "https://carriage-live.dg2stn5mgd.workers.dev";
 const DB = localD1();
-const env = { AUTH_SESSION_KEY: b64u(crypto.getRandomValues(new Uint8Array(32))), ALLOWED_ORIGIN: "https://carriage-eob.pages.dev", DB };
+const env = { AUTH_SESSION_KEY: b64u(crypto.getRandomValues(new Uint8Array(32))), ALLOWED_ORIGIN: "https://carriage-eob.pages.dev", DB, SIGNUP_CODES: "required" };
 
 // A date of birth that makes someone this many years old today (Singapore time), give or take a few days
 const bornYearsAgo = (years, extraDays = 10) => {
@@ -16,6 +16,17 @@ const bornYearsAgo = (years, extraDays = 10) => {
   return d.toISOString().slice(0, 10);
 };
 const ticketFor = (sub, years, extra = {}) => makeTicket(env, { sub, name: "WEI TING LEE", dob: bornYearsAgo(years), age: years, src: "singpass-staging", ...extra });
+
+// OG sign-up codes: one that works (3 goes), and ones that don't
+const t0 = Math.floor(Date.now() / 1000);
+const addCode = (code, og, { uses = 0, max = 40, expires = t0 + 30 * 86400, active = 1 } = {}) =>
+  DB.raw.prepare("INSERT INTO signup_codes (code, og, school, max_uses, uses, expires_at, active, created_at) VALUES (?, ?, 'Nanyang JC', ?, ?, ?, ?, ?)")
+    .run(code, og, max, uses, expires, active, t0);
+addCode("K7MQ2XPA", "OG 7", { max: 3 });
+addCode("XPRD2345", "OG 1", { expires: t0 - 60 });
+addCode("WRMH6789", "OG 2", { active: 0 });
+addCode("FVMB3456", "OG 3", { uses: 40 });
+const usesOf = code => DB.raw.prepare("SELECT uses FROM signup_codes WHERE code = ?").get(code).uses;
 
 async function call(method, path, { body, token, raw, envUsed = env } = {}) {
   const headers = { "content-type": "application/json" };
@@ -26,6 +37,7 @@ async function call(method, path, { body, token, raw, envUsed = env } = {}) {
 }
 
 const signup = {
+  code: "k7mq-2xpa",
   profile: { name: "Wei Ting", gender: "Female", school: "Nanyang JC", schoolType: "Junior college", bio: "Sleeps on the train", phone: "91234567", otp: "123456" },
   interests: ["Music", "Anime", "Gaming", "Music"],
   prefs: { minAge: 16, maxAge: 18, window: 10 },
@@ -49,6 +61,23 @@ const signup = {
   assert.match(res.headers.get("access-control-allow-headers"), /authorization/);
   assert.match(res.headers.get("access-control-allow-methods"), /DELETE/);
   assert.equal(res.headers.get("access-control-allow-origin"), "https://carriage-eob.pages.dev");
+}
+
+// --- Checking an OG code before signing up ---
+{
+  const check = code => call("POST", "/api/code", { body: { code } });
+  let r = await check("k7mq 2xpa");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body, { signupCode: "K7MQ2XPA", og: "OG 7", school: "Nanyang JC" }, "small letters, spaces and dashes are fine");
+  const no = async (code, status, why) => { const r = await check(code); assert.equal(r.status, status, String(code)); assert.equal(r.body.code, why); return r.body.error; };
+  assert.match(await no("abc", 400, "code_format"), /8-letter code your OGL gave you/);
+  await no("K7MQ2XP0", 400, "code_format");     // 0 is never in a code (it looks like O)
+  await no(undefined, 400, "code_format");
+  assert.match(await no("ZZZZ2222", 404, "code_unknown"), /Check it with your OGL/);
+  assert.match(await no("XPRD2345", 410, "code_expired"), /run out/);
+  assert.match(await no("WRMH6789", 403, "code_off"), /turned off/);
+  assert.match(await no("FVMB3456", 409, "code_full"), /too many people/);
+  assert.equal(usesOf("K7MQ2XPA"), 0, "checking a code doesn't use it up");
 }
 
 // --- An account needs a real, fresh Singpass check ---
@@ -89,12 +118,25 @@ const signup = {
   assert.equal(r.status, 400);
   r = await call("POST", "/api/account", { raw: JSON.stringify({ ...signup, ticket, pad: "x".repeat(17000) }) });
   assert.equal(r.status, 413);
+  assert.equal(usesOf("K7MQ2XPA"), 0, "a sign-up that's turned away doesn't use up the code");
+}
+
+// --- A new account needs a working OG code ---
+{
+  const ticket = await ticketFor("sub-1", 17);
+  for (const [code, status, why] of [[undefined, 400, "code_format"], ["ZZZZ2222", 404, "code_unknown"], ["XPRD2345", 410, "code_expired"],
+    ["WRMH6789", 403, "code_off"], ["FVMB3456", 409, "code_full"]]) {
+    const r = await call("POST", "/api/account", { body: { ...signup, ticket, code } });
+    assert.equal(r.status, status, String(code));
+    assert.equal(r.body.code, why);
+  }
+  assert.equal(await DB.prepare("SELECT COUNT(*) AS n FROM users").first("n"), 0, "nothing saved");
 }
 
 // --- Making the account ---
 let token1, userId;
 {
-  const r = await call("POST", "/api/account", { body: { ...signup, ticket: await ticketFor("sub-1", 17) } });
+  const r = await call("POST", "/api/account", { body: { ...signup, profile: { ...signup.profile, school: "Some Other JC" }, ticket: await ticketFor("sub-1", 17) } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.created, true);
   assert.match(r.body.token, /^[A-Za-z0-9_-]{43}$/);
@@ -108,12 +150,16 @@ let token1, userId;
   assert.deepEqual(me.commute.days, ["Mon", "Fri"], "days in week order");
   assert.equal(me.commute.from, undefined, "the home address is never saved");
   assert.equal(me.profile.phone, undefined, "nor the phone number");
+  assert.equal(me.og, "OG 7");
+  assert.equal(me.profile.school, "Nanyang JC", "the school comes from the OG code, not the phone");
+  assert.equal(usesOf("K7MQ2XPA"), 1, "the code has one go fewer");
   const row = DB.raw.prepare("SELECT * FROM users").get();
+  assert.equal(row.signup_code, "K7MQ2XPA", "the code is kept with the account");
   assert.ok(!JSON.stringify(row).includes("Marine Terrace|"), "no home address in the database");
   const s = DB.raw.prepare("SELECT * FROM sessions").get();
   assert.notEqual(s.token_hash, token1, "only a hash of the token is kept");
   assert.equal(s.expires_at - s.created_at, 180 * 86400);
-  assert.equal(await databaseStatus(env), "working: 1 account");
+  assert.equal(await databaseStatus(env), "working: 1 account, 1 sign-up code open, codes required");
 }
 
 // --- Using the account ---
@@ -132,6 +178,8 @@ let token1, userId;
   assert.equal(r.body.me.firstName, "Tingting");
   assert.equal(r.body.me.profile.bio, "New bio");
   assert.equal(r.body.me.commute.board, "Marine Terrace", "the parts not sent stay the same");
+  r = await call("PUT", "/api/me", { token: token1, body: { profile: { ...signup.profile, name: "Tingting", bio: "New bio", school: "Some Other JC" } } });
+  assert.equal(r.body.me.profile.school, "Nanyang JC", "the phone can't change the school");
   r = await call("PUT", "/api/me", { token: token1, body: { prefs: { window: 99 } } });
   assert.equal(r.status, 400);
   r = await call("GET", "/api/nothing", { token: token1 });
@@ -154,11 +202,13 @@ let token2;
   assert.equal((await call("GET", "/api/me", { token: token1 })).status, 200, "the first phone stays signed in");
 }
 
-// --- Signing up again with the same Singpass updates the same account ---
+// --- Signing up again with the same Singpass updates the same account (no code needed, none used up) ---
 {
-  const r = await call("POST", "/api/account", { body: { ...signup, ticket: await ticketFor("sub-1", 17) } });
-  assert.equal(r.status, 200);
+  const r = await call("POST", "/api/account", { body: { ...signup, code: undefined, ticket: await ticketFor("sub-1", 17) } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.created, false);
+  assert.equal(r.body.me.og, "OG 7", "it keeps its OG");
+  assert.equal(usesOf("K7MQ2XPA"), 1);
   assert.equal(r.body.me.id, userId);
   assert.equal(r.body.me.firstName, "Wei Ting");
   assert.equal(await DB.prepare("SELECT COUNT(*) AS n FROM users").first("n"), 1);
@@ -193,6 +243,37 @@ let token2;
   assert.equal(await DB.prepare("SELECT COUNT(*) AS n FROM users").first("n"), 0);
   assert.equal(await DB.prepare("SELECT COUNT(*) AS n FROM sessions").first("n"), 0);
   assert.equal((await call("GET", "/api/me", { token: token2 })).status, 401);
+}
+
+// --- A code only makes as many accounts as it's allowed to ---
+{
+  for (const sub of ["sub-3", "sub-4"]) {
+    const r = await call("POST", "/api/account", { body: { ...signup, ticket: await ticketFor(sub, 17) } });
+    assert.equal(r.status, 200, sub);
+  }
+  assert.equal(usesOf("K7MQ2XPA"), 3, "3 goes: the first account's (deleted, but its go isn't given back) and these two");
+  const r = await call("POST", "/api/account", { body: { ...signup, ticket: await ticketFor("sub-5", 17) } });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "code_full");
+  assert.equal(await DB.prepare("SELECT COUNT(*) AS n FROM users").first("n"), 2);
+  assert.equal(await databaseStatus(env), "working: 2 accounts, 0 sign-up codes open, codes required");
+}
+
+// --- Before the app's code screen is live (SIGNUP_CODES not set): a code is used if sent, but not needed ---
+{
+  const optional = { ...env, SIGNUP_CODES: undefined };
+  assert.match(await databaseStatus(optional), /codes optional \(set SIGNUP_CODES=required\)$/);
+  let r = await call("POST", "/api/account", { envUsed: optional, body: { ...signup, code: undefined, ticket: await ticketFor("sub-6", 17) } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.me.og, null, "no code, no OG");
+  assert.equal(r.body.me.profile.school, "Nanyang JC");
+  r = await call("POST", "/api/account", { envUsed: optional, body: { ...signup, code: "FVMB3456", ticket: await ticketFor("sub-7", 17) } });
+  assert.equal(r.status, 409, "a code that's sent still has to work");
+  addCode("HJKN2345", "OG 4");
+  r = await call("POST", "/api/account", { envUsed: optional, body: { ...signup, code: "hjkn-2345", ticket: await ticketFor("sub-7", 17) } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.me.og, "OG 4");
+  assert.equal(usesOf("HJKN2345"), 1);
 }
 
 console.log("All account checks passed.");

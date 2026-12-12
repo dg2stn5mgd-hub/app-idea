@@ -4,14 +4,21 @@
 // from /auth/callback, so the name and date of birth come from Singpass, never from the phone.
 // The phone then keeps a random sign-in token; the database keeps only its SHA-256 hash.
 //
-//   POST   /api/account   { ticket, profile, interests, prefs, commute }   make the account (or update it), sign in
+//   POST   /api/code      { code }                                         check an OG sign-up code (doesn't use it up)
+//   POST   /api/account   { ticket, code, profile, interests, prefs, commute }   make the account (or update it), sign in
 //   POST   /api/signin    { ticket }                                       sign in on another phone
 //   GET    /api/me                                                         your own account
 //   PUT    /api/me        { profile?, interests?, prefs?, commute? }       change it
 //   POST   /api/signout                                                    sign this phone out
 //   DELETE /api/me                                                         delete the account and everything in it
 //
-// Everything but /api/account and /api/signin needs "Authorization: Bearer <token>".
+// Everything but /api/code, /api/account and /api/signin needs "Authorization: Bearer <token>".
+//
+// A new account also needs a working OG sign-up code (signup_codes in schema.sql). Each orientation group
+// gets one from its OGL: Singpass proves the age, the code shows the student is at the school. The school
+// on the account comes from the code, never from the phone.
+// The variable SIGNUP_CODES switches this on: "required" = no account without a code. Anything else (or not
+// set) = a code is checked and used if the app sends one, but isn't needed (until the app's code screen is live).
 
 import { readTicket, ageOn, b64u, AGE_MIN, AGE_MAX } from "./singpass.js";
 
@@ -29,6 +36,7 @@ export async function handleApi(request, env, url, reply) {
   try {
     if (!env.DB) throw new Problem(503, "The database isn't connected yet.", "no_database");
     const route = request.method + " " + url.pathname;
+    if (route === "POST /api/code") return reply(await checkCode(request, env), 200, env);
     if (route === "POST /api/account") return reply(await createAccount(request, env), 200, env);
     if (route === "POST /api/signin") return reply(await signIn(request, env), 200, env);
     if (route === "GET /api/me") return reply({ me: present(await signedIn(request, env)) }, 200, env);
@@ -48,7 +56,12 @@ export async function databaseStatus(env) {
   if (!env.DB) return "not connected: bind the D1 database as DB";
   try {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first("n");
-    return `working: ${n} account${n === 1 ? "" : "s"}`;
+    let codes;
+    try {
+      const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM signup_codes WHERE active = 1 AND expires_at > ? AND uses < max_uses").bind(now()).first("n");
+      codes = `${c} sign-up code${c === 1 ? "" : "s"} open`;
+    } catch (e) { codes = "no sign-up codes table yet: run schema.sql"; }
+    return `working: ${n} account${n === 1 ? "" : "s"}, ${codes}, codes ${codesRequired(env) ? "required" : "optional (set SIGNUP_CODES=required)"}`;
   } catch (e) { return "connected, but the tables aren't there yet: run schema.sql"; }
 }
 
@@ -59,22 +72,73 @@ async function createAccount(request, env) {
   const person = await fromTicket(env, body.ticket);
   const p = cleanProfile(body.profile, true);
   const fields = {
-    first_name: p.name, profile: JSON.stringify(p.rest),
+    first_name: p.name,
     interests: JSON.stringify(cleanInterests(body.interests || [])),
     prefs: JSON.stringify(cleanPrefs(body.prefs || {})),
     commute: body.commute ? JSON.stringify(cleanCommute(body.commute)) : null,
   };
+  // A new account uses up one go of a working OG code. Someone signing up again with the same Singpass
+  // already has an account: they keep its code and school.
+  const existing = await env.DB.prepare("SELECT profile FROM users WHERE sub = ?").bind(person.sub).first();
+  const used = existing || !(codesRequired(env) || body.code) ? null : await useCode(env, body.code);
+  p.rest.school = used ? used.school : existing ? parse(existing.profile, {}).school || p.rest.school : p.rest.school;
+  fields.profile = JSON.stringify(p.rest);
   const t = now(), id = randomId();
-  const row = await env.DB.prepare(`INSERT INTO users (id, sub, src, legal_name, dob, first_name, profile, interests, prefs, commute, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(sub) DO UPDATE SET src = excluded.src, legal_name = excluded.legal_name, dob = excluded.dob,
-        first_name = excluded.first_name, profile = excluded.profile, interests = excluded.interests,
-        prefs = excluded.prefs, commute = excluded.commute, updated_at = excluded.updated_at
-      RETURNING *`)
-    .bind(id, person.sub, person.src, person.name, person.dob, fields.first_name, fields.profile,
-      fields.interests, fields.prefs, fields.commute, t, t).first();
+  let row;
+  try {
+    row = await env.DB.prepare(`INSERT INTO users (id, sub, src, legal_name, dob, first_name, profile, interests, prefs, commute, og, signup_code, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(sub) DO UPDATE SET src = excluded.src, legal_name = excluded.legal_name, dob = excluded.dob,
+          first_name = excluded.first_name, profile = excluded.profile, interests = excluded.interests,
+          prefs = excluded.prefs, commute = excluded.commute, updated_at = excluded.updated_at
+        RETURNING *`)
+      .bind(id, person.sub, person.src, person.name, person.dob, fields.first_name, fields.profile,
+        fields.interests, fields.prefs, fields.commute, used ? used.og : null, used ? used.code : null, t, t).first();
+  } catch (e) {
+    if (used) await env.DB.prepare("UPDATE signup_codes SET uses = MAX(uses - 1, 0) WHERE code = ?").bind(used.code).run();   // give the go back
+    throw e;
+  }
   const token = await newSession(env, row.id);
   return { token, me: present(row), created: row.id === id };
+}
+
+// ---------- OG sign-up codes ----------
+const codesRequired = env => String(env.SIGNUP_CODES || "").trim().toLowerCase() === "required";
+// 8 letters and numbers, without the ones that look alike (0 and O, 1, I and L). Shown as ABCD-2345.
+export const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_SHAPE = new RegExp(`^[${CODE_LETTERS}]{8}$`);
+
+function readCode(raw) {
+  const code = typeof raw === "string" ? raw.toUpperCase().replace(/[\s-]/g, "") : "";
+  if (!CODE_SHAPE.test(code)) throw new Problem(400, "Type the 8-letter code your OGL gave you. It looks like ABCD-2345.", "code_format");
+  return code;
+}
+
+// Why a code can't be used right now, or null if it can
+function codeTrouble(row, t) {
+  if (!row) return new Problem(404, "That code doesn't work. Check it with your OGL.", "code_unknown");
+  if (!row.active) return new Problem(403, "That code has been turned off. Ask your OGL for the new one.", "code_off");
+  if (row.expires_at <= t) return new Problem(410, "That code has run out. Ask your OGL for a new one.", "code_expired");
+  if (row.uses >= row.max_uses) return new Problem(409, "That code has been used by too many people. Ask your OGL for a new one.", "code_full");
+  return null;
+}
+
+async function checkCode(request, env) {
+  const code = readCode((await readBody(request)).code);
+  const row = await env.DB.prepare("SELECT * FROM signup_codes WHERE code = ?").bind(code).first();
+  const trouble = codeTrouble(row, now());
+  if (trouble) throw trouble;
+  return { signupCode: code, og: row.og, school: row.school };
+}
+
+// Uses up one go of a code in a single step (so two people can't take its last go), or says why it can't
+async function useCode(env, raw) {
+  const code = readCode(raw), t = now();
+  const row = await env.DB.prepare(`UPDATE signup_codes SET uses = uses + 1
+      WHERE code = ? AND active = 1 AND expires_at > ? AND uses < max_uses RETURNING og, school`).bind(code, t).first();
+  if (row) return { code, og: row.og, school: row.school };
+  throw codeTrouble(await env.DB.prepare("SELECT * FROM signup_codes WHERE code = ?").bind(code).first(), t)
+    || new Problem(409, "That code has been used by too many people. Ask your OGL for a new one.", "code_full");
 }
 
 async function signIn(request, env) {
@@ -94,6 +158,7 @@ async function updateMe(request, env) {
   const sets = [], args = [];
   if (body.profile !== undefined) {
     const p = cleanProfile(body.profile, false);
+    p.rest.school = parse(user.profile, {}).school || p.rest.school;    // the school came from the OG code, not the phone
     if (p.name) { sets.push("first_name = ?"); args.push(p.name); }
     sets.push("profile = ?"); args.push(JSON.stringify(p.rest));
   }
@@ -163,11 +228,12 @@ const bearer = request => {
 const tokenHash = async token => b64u(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(String(token)))));
 const randomId = () => b64u(crypto.getRandomValues(new Uint8Array(12)));
 
+const parse = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; } catch (e) { return fallback; } };
+
 // What the app gets back about its own account
 function present(row) {
-  const parse = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; } catch (e) { return fallback; } };
   return {
-    id: row.id, firstName: row.first_name, age: ageOn(row.dob), dob: row.dob,
+    id: row.id, firstName: row.first_name, age: ageOn(row.dob), dob: row.dob, og: row.og || null,
     verified: { name: row.legal_name, by: row.src, test: row.src !== "singpass" },
     profile: parse(row.profile, {}), interests: parse(row.interests, []), prefs: parse(row.prefs, {}),
     commute: parse(row.commute, null), createdAt: row.created_at,
