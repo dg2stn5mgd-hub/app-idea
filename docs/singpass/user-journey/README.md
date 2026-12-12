@@ -2,11 +2,11 @@
 
 Singpass asks for this when you create the **production** app: their "Myinfo user journey template [Updated Sept 2026]", filled in, uploaded as a **PDF**.
 
-- `Carriage user journey (draft).pdf`: what to upload, once step 3 has its screenshot.
-- Step 3 needs a real screenshot of Singpass's **consent page** in staging (the page that lists Name and Date of birth, before tapping Agree). Claude can't open Singpass's login pages from its cloud computer, so the user takes it on their iPad.
+- **`Carriage user journey.pdf`: what to upload** (finished 12 Dec 2026, 7 pages).
+- Step 3 is a real screenshot of Singpass's **consent page** in staging (`shots/3-consent.jpg`), taken by the user on their iPad: Claude can't open Singpass's login pages from its cloud computer.
 
-To finish it:
-1. Save the consent screenshot as `shots/3-consent.png` (or `.jpg`).
+To make it again (after the sign-up screens change):
+1. Retake the app screenshots (below). Keep `shots/3-consent.jpg` unless the consent page changes.
 2. `python3 -I fill.py stage1.pptx "Carriage user journey.pptx"` (`stage1.pptx` is Singpass's template with its instruction and example slides removed).
 3. Make the PDF with LibreOffice (the pptx skill's `scripts/office/soffice.py --headless --convert-to pdf`). Install the Poppins font first (Singpass's template font; e.g. the TTFs in the npm package `@expo-google-fonts/poppins`, copied to `~/.fonts`, then `fc-cache -f`), or the PDF falls back to another font.
 

@@ -108,10 +108,12 @@ sl = S[4]
 consent = [f for f in ("3-consent.png", "3-consent.jpg", "3-consent.jpeg") if os.path.exists(os.path.join(SHOTS, f))]
 if consent:
     frame = shape(sl, 610); clear_frame(frame)
-    picture(sl, consent[0], 5.0, 0.85, 5.55)
-    notes(sl, 8.55, 1.15, 3.6, 5.0, [
-        ("Staging, test person S7790714I. ", ""),
-        ("Scopes asked for: ", "name and date of birth only (plus openid)."),
+    picture(sl, consent[0], 5.15, 0.85, 5.55)
+    notes(sl, 8.0, 1.15, 4.15, 5.3, [
+        ("Where: ", "Singpass staging (login.stg-id.singpass.gov.sg), with a Myinfo test person, on an iPad."),
+        ("Scopes asked for: ", "Principal Name and Date of Birth only (plus openid)."),
+        ("Purpose shown: ", "\"Verifying that you are a real person aged 16 to 18, so you can safely meet other JC students on your MRT ride.\""),
+        ("Cancel: ", "returns to Carriage with a message, and the student can fill in the form by hand."),
     ])
 
 # ---------- 6. Step 4: the form after Singpass ----------
