@@ -261,8 +261,17 @@ const assert = require('assert');
   await tap({ q: 'Song on repeat?' }); await sp.fill('#ans-0', 'Golden Hour');
   const day = await sp.evaluate(() => [state.dayDate, state.day]);
   assert.ok(day[0] > new Date().toISOString().slice(0, 10) || day[1] === 'Tomorrow', 'a day after today: ' + day);
+  // Her usual train is 2 minutes after yours: you pick whose, and that's the time in the plan
+  const times = await sp.evaluate(n => { const o = findPerson(n).o; return { mine: o.yourAt, hers: o.theirAt }; }, bea1);
+  assert.equal(times.hers - times.mine, 2);
+  assert.match(await sp.textContent('main'), /Whose train\?.*Yours · \d\d:\d\d.*Bea · Cosmo OG 3's · \d\d:\d\d/s);
+  await tap({ train: 'theirs' });
   await tap({ confirm: '' }); await toastSays(/Plan sent to Bea · Cosmo OG 3/);
   const planned = fake.sent.find(x => x.route === 'POST /api/rides').body;
+  assert.equal(planned.plan.at, times.hers, 'the plan has the train you picked');
+  const fmtT = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  assert.match(await sp.textContent('.ticket'), new RegExp(fmtT(times.hers) + ' at'), 'your ticket shows that train');
+  assert.match(await sp.textContent('main'), /2 min later than yours. Leave home by/);
   assert.equal(planned.to, 'r1');
   assert.equal(planned.day, day[0]);
   assert.ok(planned.plan.line && planned.plan.start && Number.isInteger(planned.plan.at), JSON.stringify(planned));
@@ -291,11 +300,15 @@ const assert = require('assert');
   assert.ok(await sp.$('[data-qmsg]') && !(await sp.$('#chatmsg')), 'quick messages only, no free chat yet');
   // The other Bea sends you a plan: you see it and accept with your own answers
   fake.rides.push({ id: 'ride-2', with: 'r2', planner: false, day: fake.rides[0].day, status: 'planned', cancelledBy: null, mine: null,
-    plan: { ...fake.rides[0].plan, car: 2 }, theirs: { spot: 'Green jacket', answers: {} } });
+    plan: { ...fake.rides[0].plan, car: 2, at: times.mine + 25 }, theirs: { spot: 'Green jacket', answers: {} } });
   await sp.evaluate(() => loadRides()); await toastSays(/Bea · Nexus OG 1 planned a ride with you/);
   await tap({ plan: bea2 });
   const invite = await sp.textContent('main');
   assert.match(invite, /Bea · Nexus OG 1 planned a ride with you/); assert.match(invite, /Carriage 2/); assert.match(invite, /Green jacket/);
+  // She planned her own train, 25 minutes after yours: you see her time, and when to leave home for it
+  const leave = await sp.evaluate(() => state.commute.time);
+  assert.match(invite, new RegExp(fmtT(times.mine + 25) + ' at'), "the plan's time, the same on both phones");
+  assert.match(invite, new RegExp("25 min later than yours. Leave home by " + fmtT((Number(leave.slice(0, 2)) * 60 + Number(leave.slice(3))) + 25)));
   await tap({ acceptplan: '' }); await toastSays(/Ride booked with Bea · Nexus OG 1/);
   assert.match(await sp.textContent('.ticket'), /Carriage 2/, "the ticket shows the plan's carriage");
   assert.equal(fake.sent.find(x => x.route === 'POST /api/rides/accept').body.id, 'ride-2');

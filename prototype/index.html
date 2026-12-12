@@ -709,7 +709,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 17:07";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 17:18";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -993,7 +993,7 @@ function overlap(p, trip = state) {
   const use = near.length ? near : segs;
   return { segs: use, inWindow: near.length > 0, total: mine.stops,
     stops: use.reduce((a, x) => a + x.stops, 0), start: use[0].start, end: use[use.length - 1].end,
-    at: near.length ? use[0].at : use[0].theirAt, yourAt: use[0].at, later: use[0].theirAt - use[0].at,
+    at: near.length ? use[0].at : use[0].theirAt, yourAt: use[0].at, theirAt: use[0].theirAt, later: use[0].theirAt - use[0].at,
     diff: use[0].diff, line: use[0].line, startQ: use[0].startQ, startCode: use[0].startCode };
 }
 
@@ -1025,9 +1025,24 @@ const tripLabel = t => `${placeName(t.from)} → ${placeName(t.to)} · ${t.time}
 const findPerson = name => {
   for (const trip of [state, state.commute, ...(state.waveTrip[name] ? [state.waveTrip[name]] : [])]) {
     const { out, outsideWindow } = findMatches(trip), m = [...out, ...outsideWindow].find(x => x.p.n === name);
-    if (m) return m;
+    if (m) return agreed(m);
   }
 };
+// A ride planned with a real person: both phones show the train in the plan (the planner picked whose), not each
+// person's usual one. shift = how many minutes later than your usual train that is, to move "leave home by".
+function agreed(m) {
+  const r = state.account && m.p.real && realRideWith(m.p.n);
+  if (!r || !r.plan || typeof r.plan.at !== "number") return m;
+  return { ...m, o: { ...m.o, at: r.plan.at, shift: r.plan.at - m.o.yourAt } };
+}
+const leaveBy = (trip, o) => fmt(((toMin(trip.time) + (o.shift || 0)) % 1440 + 1440) % 1440);
+const shiftNote = (p, o, trip) => o.shift ? `<div class="note">That's ${esc(p.n)}'s usual ${vehicle(o.line)}, ${Math.abs(o.shift)} min ${o.shift > 0 ? "later" : "earlier"} than yours. Leave home by <b>${leaveBy(trip, o)}</b>.</div>` : "";
+// Planning: whose usual train you'll both take, when they're a few minutes apart
+const trainGap = o => Math.abs(o.theirAt - o.yourAt) >= 2;
+function trainPick(m) {
+  return state.train && state.train.n === m.p.n ? state.train.pick : m.o.at === m.o.yourAt ? "mine" : "theirs";
+}
+const chosenAt = m => trainGap(m.o) && trainPick(m) === "theirs" ? m.o.theirAt : trainGap(m.o) ? m.o.yourAt : m.o.at;
 
 const app = document.getElementById("app");
 function go(step) { state.step = step; render(); window.scrollTo(0, 0); }
@@ -1984,14 +1999,14 @@ function rideCard() {
   if (b.stage === "eve") return `<section class="ride-card">
       <span class="label">Tomorrow · ${fmt(o.at)}</span>
       <h2>Ride with ${esc(p.n)}</h2>
-      <p>${esc(o.start)} · carriage ${car} · leave home by ${trip.time}</p>
+      <p>${esc(o.start)} · carriage ${car} · leave home by ${leaveBy(trip, o)}</p>
       <p class="small muted">We'll remind you again in the morning. ${esc(p.n)} will look for: ${esc(state.spot)}.</p>
       <button class="btn ghost" data-ticket>Ride details</button>
     </section>`;
   return `<section class="ride-card today">
       <span class="label">Today</span>
       <h2>Meet ${esc(p.n)} at ${fmt(o.at)}</h2>
-      <p>${esc(o.start)} · carriage ${car} · leave home by ${trip.time}</p>
+      <p>${esc(o.start)} · carriage ${car} · leave home by ${leaveBy(trip, o)}</p>
       <div class="actions">${status}</div>
       <button class="btn" data-startride>Start walking to ${esc(o.start)}</button>
       <button class="back link center" data-ticket>Ride details · how to spot ${esc(p.n)}</button>
@@ -2351,6 +2366,7 @@ const screens = {
           ${together ? `<span class="small">${esc(together)}</span>` : ""}
           <span class="small"><b>How to spot ${esc(p.n)}:</b> ${esc(x.spot)}</span>
         </div>
+        ${real ? shiftNote(p, o, tripOf(p.n) || state.commute) : ""}
         ${real ? `<div class="note">${real.status === "booked" ? `<b style="color:var(--fg)">${esc(p.n)} accepted.</b> You're all set.` : `<b style="color:var(--fg)">Waiting for ${esc(p.n)} to accept.</b> You'll see it here when they do.`}</div>` : ""}
         ${x.qa.length ? `<div class="field"><span class="label">${esc(p.n)}'s warm-up answers</span>
           <div class="qa">${x.qa.map(([q, a]) => `<div><p class="small muted">${esc(q)}</p><p>${esc(a)}</p></div>`).join("")}</div>
@@ -2388,7 +2404,11 @@ const screens = {
         <p class="label">You and ${esc(p.n)} both waved</p>
         <h2>Plan your ride together</h2>
       </div>
-      <p class="muted">You share ${o.stops} stop${o.stops > 1 ? "s" : ""}, from ${esc(o.start)} to ${esc(o.end)}. You meet on ${line.bus ? "bus " + esc(line.short) : "the " + line.name} at ${esc(o.start)} around ${fmt(o.at)}. ${esc(together)}</p>
+      <p class="muted">You share ${o.stops} stop${o.stops > 1 ? "s" : ""}, from ${esc(o.start)} to ${esc(o.end)}. You meet on ${line.bus ? "bus " + esc(line.short) : "the " + line.name} at ${esc(o.start)} around ${fmt(state.account ? chosenAt(m) : o.at)}. ${esc(together)}</p>
+      ${state.account && trainGap(o) ? `<div class="field"><span class="label">Whose ${vehicle(o.line)}?</span>
+        <div class="seg"><button data-train="mine" aria-pressed="${trainPick(m) === "mine"}">Yours · ${fmt(o.yourAt)}</button><button data-train="theirs" aria-pressed="${trainPick(m) === "theirs"}">${esc(p.n)}'s · ${fmt(o.theirAt)}</button></div>
+        <span class="small muted">You usually reach ${esc(o.start)} ${Math.abs(o.theirAt - o.yourAt)} min apart. Pick one train to meet on: ${esc(p.n)} sees the same time.</span>
+      </div>` : ""}
       <div class="field"><span class="label">Which day?</span>
         <div class="seg">${(state.account ? dayOptions() : [{ label: "Tomorrow" }, { label: "Next Monday" }]).map(d => `<button data-day="${d.label}" data-date="${d.date || ""}" aria-pressed="${state.day === d.label}">${d.label}</button>`).join("")}</div>
       </div>
@@ -3356,7 +3376,7 @@ async function realPlan() {
   pickRealDay();
   try {
     const { rides } = await api("POST", "/api/rides", { to: m.p.id, day: state.dayDate, spot: state.spot.trim(), answers: myAnswers(),
-      plan: { line: m.o.line, start: m.o.start, end: m.o.end, at: m.o.at, car: line.bus ? null : Math.min(state.car, line.cars), seat: line.bus ? state.seat : "" } });
+      plan: { line: m.o.line, start: m.o.start, end: m.o.end, at: chosenAt(m), car: line.bus ? null : Math.min(state.car, line.cars), seat: line.bus ? state.seat : "" } });
     applyRides(rides, true); store(SPOT_SAVE, state.spot.trim());
     state.plan = true; state.fromMet = false; state.fb = { rate: null, again: null, share: null, ctype: "Telegram", handle: "" };
     render(); window.scrollTo(0, 0); toast(`Plan sent to ${n}. You'll see it here when they accept.`);
@@ -3392,6 +3412,7 @@ function invitePage(m, r) {
         <span>${line.bus ? `<b>${esc(r.plan.seat || "Upper deck, front")}</b> on bus ${esc(line.short)}` : `<b>Carriage ${r.plan.car || 1}</b>, counting from the front of the train`}</span>
         <span class="small"><b>How to spot ${esc(p.n)}:</b> ${esc(r.theirs ? r.theirs.spot : "")}</span>
       </div>
+      ${shiftNote(p, o, tripOf(p.n) || state.commute)}
       ${qa.length ? `<div class="field"><span class="label">${esc(p.n)}'s warm-up answers</span>
         <div class="qa">${qa.map(([q, a]) => `<div><p class="small muted">${esc(q)}</p><p>${esc(a)}</p></div>`).join("")}</div></div>` : ""}
       ${spotAndWarmups(p)}
@@ -3986,7 +4007,7 @@ app.addEventListener("click", e => {
     const m = findPerson(state.booked.n), car = Math.min(state.car, lineInfo(m.o.line).cars);
     state.booked.stage = d.stage; state.lineStatus = null; state.plan = null;
     go(0);
-    if (d.stage === "eve") notify(`Tomorrow: ride with ${state.booked.n}`, `${fmt(m.o.at)} at ${m.o.start}, carriage ${car}. Leave home by ${(tripOf(state.booked.n) || state.commute).time}.`);
+    if (d.stage === "eve") notify(`Tomorrow: ride with ${state.booked.n}`, `${fmt(m.o.at)} at ${m.o.start}, carriage ${car}. Leave home by ${leaveBy(tripOf(state.booked.n) || state.commute, m.o)}.`);
     else { notify(`Ride with ${state.booked.n} today`, `Meet at ${fmt(m.o.at)}, ${m.o.start}, carriage ${car}. Tap to start walking.`); loadLineStatus(m.o.line); }
   }
   else if (d.navend !== undefined || d.navdone !== undefined) { const n = state.navi && state.navi.withName; stopNav(); go(n ? 5 : 0); }
@@ -4128,6 +4149,7 @@ app.addEventListener("click", e => {
   else if (d.trip) { [state.nav.from, state.nav.to] = d.trip.split("|"); state.nav.via = "mrt"; render(); }
   else if (d.try !== undefined) { state.commute.from = "Marine Terrace"; state.commute.to = "Raffles Place"; Object.assign(state, state.commute); render(); }
   else if (d.widen !== undefined) { state.window = 15; render(); }
+  else if (d.train) { state.train = { n: state.planFor, pick: d.train }; render(); }
   else if (d.day) { state.day = d.day; state.dayDate = d.date || null; render(); }
   else if (d.car) { state.car = Number(d.car); render(); }
   else if (d.confirm !== undefined && state.account) realPlan();
