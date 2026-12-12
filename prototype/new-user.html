@@ -709,7 +709,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 15:29";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 17:03";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -3039,14 +3039,28 @@ const later = f => setTimeout(f, 0);
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const accountsOn = () => onWebsite && !!LIVE_API;
+// Weak signal on the MRT can leave a request hanging for minutes. So each try gives up after API_WAIT, and anything
+// that's safe to send twice (reading, checking an OG code) is tried a second time before telling you.
+let API_WAIT = 12e3;
 async function api(method, path, body) {
   const token = stored(ACCOUNT_SAVE), headers = {};
   if (body) headers["content-type"] = "application/json";
   if (token) headers.authorization = "Bearer " + token;
-  let res;
-  try { res = await fetch(LIVE_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
-  catch (e) { throw Object.assign(new Error("Couldn't reach Carriage. Check your internet and try again."), { code: "offline" }); }
-  const data = await res.json().catch(() => ({}));
+  const again = method === "GET" || path === "/api/code";
+  const once = async () => {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), API_WAIT);
+    try {
+      const res = await fetch(LIVE_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl ? ctl.signal : undefined });
+      const data = await res.json().catch(e => { if (ctl && ctl.signal.aborted) throw e; return {}; });
+      return { res, data };
+    } catch (e) { throw Object.assign(new Error(ctl && ctl.signal.aborted
+        ? "Carriage is taking too long to answer. Your signal might be weak: try again in a moment."
+        : "Couldn't reach Carriage. Check your internet and try again."), { code: "offline" });
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  let res, data;
+  try { ({ res, data } = await once()); }
+  catch (e) { if (!again) throw e; ({ res, data } = await once()); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong. Try again in a moment."), { code: data.code, status: res.status });
   return data;
 }

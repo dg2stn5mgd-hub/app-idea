@@ -93,7 +93,7 @@ const assert = require('assert');
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
   // A pretend accounts server (the real one is server/accounts.js)
-  const fake = { account: null, sent: [], expireNext: false, rides: [], people: {}, msgs: [], blocked: new Set(), theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
+  const fake = { account: null, sent: [], expireNext: false, rides: [], people: {}, msgs: [], blocked: new Set(), slow: 0, theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
   const waveState = () => { const at = Math.floor(Date.now() / 1000) - 7200, list = set => [...set].map(id => ({ id, at }));
     return { sent: list(fake.sentTo), matched: list(fake.matched), incoming: list([...fake.theyWaved].filter(id => !fake.sentTo.has(id) && !fake.matched.has(id) && !fake.hidden.has(id))) }; };
   const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
@@ -149,6 +149,7 @@ const assert = require('assert');
   }
   await ctx.route(live + '/**', r => {
     const u = new URL(r.request().url());
+    if (u.pathname.startsWith('/api/') && fake.slow > 0) { fake.slow--; return new Promise(ok => setTimeout(ok, 1200)).then(() => r.fulfill(accounts(r.request(), u)).catch(() => {})); }
     if (u.pathname.startsWith('/api/')) return r.fulfill(accounts(r.request(), u));
     if (u.pathname !== '/auth/start') return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     // (Playwright can't fake a cross-site redirect, so the pretend helper bounces back with a tiny page instead)
@@ -164,8 +165,17 @@ const assert = require('assert');
   assert.match(await sp.textContent('#app'), /1\/6/);
   await sp.fill('#ob-ogcode', 'ZZZZ-2222'); await sp.click('[data-ogcheck]');
   await sp.waitForFunction(() => /doesn't work/.test(document.getElementById('og-status')?.textContent || ''));
+  // Weak signal: no answer in time, twice, and it says so instead of "Checking…" for ever
+  await sp.evaluate(() => { API_WAIT = 400; });
+  fake.slow = 2;
   await sp.fill('#ob-ogcode', 'tpva-k7fj'); await sp.click('[data-ogcheck]');
+  await sp.waitForFunction(() => /taking too long/.test(document.getElementById('og-status')?.textContent || ''));
+  assert.match(await sp.textContent('[data-ogcheck]'), /Check code/);
+  // Slow once, then fine: the second try gets through by itself
+  fake.slow = 1;
+  await sp.click('[data-ogcheck]');
   await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 23);
+  await sp.evaluate(() => { API_WAIT = 12e3; });
   assert.equal(await sp.evaluate(() => state.profile.og), 'Cosmo OG 3');
   assert.match(await sp.textContent('#app'), /2\/6/);
   assert.match(await sp.textContent('.fixed-field'), /Nanyang JC · Cosmo OG 3/);
