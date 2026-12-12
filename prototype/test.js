@@ -45,7 +45,7 @@ const assert = require('assert');
   assert.match(await txt('main'), /Made for NYJC Orientation/);
   await p.click('[data-sgo="51"]');
   assert.match(await txt('main'), /train ride to NYJC/, 'everyone is a JC1 at orientation, so the story starts at the train ride');
-  await p.click('[data-sgo="52"]'); await p.click('[data-val="scroll"]'); await p.click('[data-sgo="53"]');
+  await p.click('[data-sgo="52"]'); await p.click('[data-val="phone"]'); await p.click('[data-sgo="53"]');
   await p.click('[data-val="never"]'); await p.click('[data-sgo="54"]');
   for (const n of [55, 56]) await p.click(`[data-sgo="${n}"]`);
   assert.match(await txt('main'), /hours on the train/);
