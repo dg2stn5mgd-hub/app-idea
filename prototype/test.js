@@ -120,7 +120,7 @@ const assert = require('assert');
   assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
   await sp.click('.sp-btn');
   await sp.waitForSelector('.sp-done');
-  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\).*WEI TING LEE, 17/s);
+  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   assert.equal(await sp.evaluate(() => location.hash), '', 'the ticket is taken out of the address bar');
   assert.deepEqual(await sp.evaluate(() => [state.step, story.stage, state.profile.phone, state.interests.has('Gaming')]), [23, 'jc1', '91234567', true], 'answers so far survive the trip to Singpass');
   assert.ok(await sp.$eval('#ob-birthday', el => el.disabled && el.value), 'the birthday comes from Singpass and is locked');
@@ -149,7 +149,7 @@ const assert = require('assert');
   assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-1');
   await sp.click('[data-finish]');
   await sp.click('[data-tab="10"]');
-  assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*WEI TING LEE, 17/s);
+  assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later
   await sp.evaluate(() => { state.interests.add('Cars'); render(); });
   await sp.waitForTimeout(1900);

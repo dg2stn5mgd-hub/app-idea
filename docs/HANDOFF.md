@@ -29,7 +29,9 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
 4. 🟡 **Verify with Singpass** is built and live (9 Dec), in staging. See server/README.md, "Verify with Singpass".
    - Server: `server/singpass.js` (routes /auth/start and /auth/callback; tests in `server/test-singpass.mjs`, run by `node server/test.mjs`). New secret **AUTH_SESSION_KEY**, saved by Claude through the API. Real Singpass staging accepted our pushed authorization request (keys, JWKS and App ID all good).
    - App: the "About you" step (23) has Singpass's official black "Verify with Singpass" button (`prototype/vendor/singpass/`). Answers so far are kept in sessionStorage for the trip to Singpass. On return, the name and age show as verified and the birthday is locked. If Singpass says they're outside 16–18, they can't continue. `SINGPASS_TESTING = true` shows a "test accounts only" note. Still optional for now (manual birthday works) because real students can't verify until production.
-   - **Next:** the user tests on their iPad with a test person: S7790714I (17), S7790610Z (17), S7790693B (20, should be turned away), password from the docs' Myinfo test personas page. Then think about making Singpass replace the phone + code steps.
+   - ✅ **Tested on the user's iPad (12 Dec):** test person S7790714I came back as WEI TING LEE, 17, born 3 Mar 2009; the card showed verified and the birthday locked. The Singpass login page asks for a login method: choose **Use password**. Test password for all Myinfo test personas: `Userinfo@2024` (public, from the docs' Myinfo test personas page). Singpass sends names in capitals, so the card now shows them as "Wei Ting Lee" (`niceName`, keeps bin/binte/s/o/d/o small). The First name box is left for the student to type, since name order varies.
+   - ✅ **Age check tested (12 Dec):** S7790693B (20) was turned away: red "Singpass shows you're not 16 to 18, so you can't join Carriage." and Next stays blocked even after typing a birthday by hand. Known gap while Singpass is optional: reloading the page clears that block, so someone could skip Singpass and type a fake birthday. This closes when Singpass becomes required (production).
+   - **Next:** think about making Singpass replace the phone + code steps, and making it required once production is approved.
    - Singpass charges per Myinfo sign-in (Myinfo Standard tier; prices on the portal's Billing page), so it's used once at sign-up, not on every login.
 5. ⬜ Production: mother accepts the services agreement; apply once the design is polished.
 
@@ -43,7 +45,7 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
 **Big gap:** there is no real server yet. Every phone runs its own made-up world (fake riders, waves and chats stored only on that phone), so two real phones can't see each other. Removing the fake people needs the real server first.
 
 1. **Logistics (mostly Claude building)**
-   - Singpass sign-in (FAPI 2.0, staging first). **Built; waiting for the user's test with a Singpass test person.**
+   - Singpass sign-in (FAPI 2.0, staging first). ✅ **Built and tested on the user's iPad (12 Dec).**
    - Real server: database for accounts (Cloudflare D1 on the existing account), saved profiles, matching real people on the same train, waves, chats, reminder notifications (Web Push).
      - Store only what's needed: Singpass `sub` (unique to Carriage, not NRIC), name, date of birth (marked verified), plus profile, commute, interests, waves, chats. No NRIC, no address.
      - ✅ **Slice 1 done (12 Dec): accounts.** D1 database **carriage** (ID `93c70a41-2ec8-4a8f-aaad-04e62141be75`, APAC) bound to carriage-live as `DB`; tables in `server/schema.sql`; code in `server/accounts.js`; see server/README.md "Accounts".
