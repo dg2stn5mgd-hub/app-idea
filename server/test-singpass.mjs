@@ -136,7 +136,9 @@ assert.match(r.location, /^https:\/\/carriage-eob\.pages\.dev\/new-user#singpass
 assert.match(r.back.headers.get("set-cookie"), /Max-Age=0/, "the sign-in cookie is cleared afterwards");
 const ticket = await readTicket(env, r.location.split("#singpass=")[1]);
 assert.equal(ticket.name, "TAN XIAO HUI"); assert.equal(ticket.age, 17); assert.equal(ticket.sub, "user-uuid-1"); assert.equal(ticket.src, "singpass-staging");
-assert.equal(await readTicket(env, r.location.split("#singpass=")[1].replace(/.$/, c => c === "A" ? "B" : "A")), null, "a changed ticket is rejected");
+// Change the signature's first character (the last one can carry unused bits, so changing it may change nothing)
+const [th, tp, ts] = r.location.split("#singpass=")[1].split(".");
+assert.equal(await readTicket(env, [th, tp, (ts[0] === "A" ? "B" : "A") + ts.slice(1)].join(".")), null, "a changed ticket is rejected");
 assert.equal(await readTicket({ ...env, AUTH_SESSION_KEY: b64u(new Uint8Array(32)) }, r.location.split("#singpass=")[1]), null, "a ticket from another server is rejected");
 
 // Ages: 16 and 18 are in; 15 and 19 get turned away with none of their details passed on

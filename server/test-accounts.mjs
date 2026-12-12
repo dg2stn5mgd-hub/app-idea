@@ -57,7 +57,8 @@ const signup = {
   assert.equal(r.status, 401);
   assert.equal(r.body.code, "ticket");
   const good = await ticketFor("sub-1", 17);
-  r = await call("POST", "/api/account", { body: { ...signup, ticket: good.slice(0, -3) + "AAA" } });
+  const [gh, gp, gs] = good.split(".");
+  r = await call("POST", "/api/account", { body: { ...signup, ticket: [gh, gp, (gs[0] === "A" ? "B" : "A") + gs.slice(1)].join(".") } });
   assert.equal(r.status, 401, "a tampered ticket is turned away");
   r = await call("POST", "/api/account", { body: { ...signup, ticket: await ticketFor("sub-x", 15) } });
   assert.equal(r.status, 403, "15 is too young");
