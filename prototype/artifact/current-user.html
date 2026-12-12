@@ -508,6 +508,8 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .o-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; width: fit-content; font-size: 13px; font-weight: 600; color: #b5583d; background: rgba(224, 122, 95, .14); padding: 5px 12px 5px 9px; border-radius: 999px; }
 .o-badge svg { width: 14px; height: 14px; fill: currentColor; }
 .fixed-field { display: block; padding: 13px 14px; border-radius: 14px; background: var(--fill); color: var(--text); font-weight: 600; }
+/* Filled in by Singpass, so it can't be changed: grey, like Singpass asks for government-verified fields */
+.field input:disabled { background: var(--fill); box-shadow: none; color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; }
 .hero-anim { position: relative; height: 130px; margin: 10px 4px 0; }
 .hero-anim.small { height: 80px; width: 100%; }
 .ha-line { position: absolute; left: 4%; right: 4%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: linear-gradient(90deg, var(--accent-light, #4f9a73), var(--accent)); }
@@ -674,7 +676,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 09:55";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 10:05";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
