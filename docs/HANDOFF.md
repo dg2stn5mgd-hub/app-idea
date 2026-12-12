@@ -7,14 +7,14 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
 - His mother, **Tsai Chiung Pei**, owns the business and does anything that needs an adult (her Singpass).
 
 ## The app
-- **Carriage**: helps JC students (ages 16–18 only) make friends with schoolmates who take the same MRT to school. Friends only, no dating. Launch target: JC orientation (around February), likely piloting at Nanyang JC. MRT only for now (bus routing built but switched off).
+- **Carriage**: helps JC1s make friends with schoolmates who take the same MRT to school. Friends only, no dating. **Audience (decided 12 Dec): JC1s at Nanyang JC (NYJC) during orientation only** (around February), when everyone is new and most willing to talk, run together with the orientation group leaders (OGLs). Ages stay 16–18 because some JC1s are retaking the year. The app says "Made for NYJC Orientation", not "official": wait for the school/OGLs to agree before claiming more (and don't use the school crest without permission). The user is asking NYJC friends for tips to make it feel more NYJC; don't invent NYJC details (houses, colours, mascots). The school name lives in one place: `JC_NAME` / `JC_SHORT` at the top of the script. MRT only for now (bus routing built but switched off).
 - Single-file prototype: `prototype/src/carriage.html` → run `python3 prototype/build.py` → test with `NODE_PATH=$(npm root -g) node prototype/test.js`.
 - Live site (Cloudflare Pages, auto-deploys from branch `claude/app-idea-discussion-kvleg1`): https://carriage-eob.pages.dev (sign-up: /new-user). Bump `CACHE` in `prototype/sw.js` when shipping changes.
 - Helper server (Cloudflare Worker "carriage-live"): https://carriage-live.dg2stn5mgd.workers.dev, code in `server/worker.js`, tests `node server/test.mjs`. Claude deploys it itself through the Cloudflare API (see "Cloudflare access for Claude" below); no more pasting by hand.
 - On carriage-live: secrets LTA_ACCOUNT_KEY, ONEMAP_PASSWORD, AUTH_SIG_KEY, AUTH_ENC_KEY; plain variables ALLOWED_ORIGIN, ONEMAP_EMAIL. Never ask for secret values in chat.
 - OneMap's place search now needs a login (it answered 401 without one), so the helper searches with the same OneMap login as walking directions (fixed and deployed 9 Dec).
 - Look: "Forest & cream" (cream #FAF6EE, forest green #2F6B4F, terracotta #E07A5F). Logo: a "c" drawn like an MRT line with a station at each end (`docs/logo/`). The user found the current design not professional enough and wants a redesign next (they rejected: Apple grey, navy/mint, mascots, HEYTEA ink style).
-- Sign-up is a SocialLite-style story (screens 50–63) then account setup with a Skip button for demos. Booked rides go through stages (ticket → night before → ride morning → walking → meeting → riding → rating), with "Prototype: skip ahead" buttons.
+- Sign-up is a SocialLite-style story (screens 51–63; the "Where are you at?" year question, screen 50, was removed 12 Dec) then account setup (the school is fixed to Nanyang JC · JC1, no JC list; the commute ends at Nanyang Junior College, 128 Serangoon Ave 3) with a Skip button for demos. Booked rides go through stages (ticket → night before → ride morning → walking → meeting → riding → rating), with "Prototype: skip ahead" buttons.
 - Draft legal pages: /privacy and /terms (contact email still "[to be added]").
 
 ## Singpass setup (in progress)
@@ -68,7 +68,7 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
    - School: get a teacher or student council at Nanyang JC on board to promote at orientation.
 2. **Look professional (the user leads)**: Figma for app screens, Canva for posters and Instagram (Claude has Canva). One consistent design system: colours, fonts, icons, logo.
 3. **Testing**: remove the fake people; test sign-up and everything else; a real beta with 10–20 friends on one MRT line for a week or two; iPhone and Android, old and new. Apply for Singpass **production** at the start of this step (mother accepts the agreement; approval can take 1–2 weeks).
-4. **Launch**: posters, Instagram/TikTok and a landing page for orientation; one line or one school first.
+4. **Launch**: at NYJC's JC1 orientation, with the OGLs: posters, Instagram/TikTok and a landing page.
 5. **After launch**: check reports daily, collect feedback, fix bugs quickly.
 
 ## Other pending ideas

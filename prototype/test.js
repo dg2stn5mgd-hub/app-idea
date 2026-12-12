@@ -42,7 +42,9 @@ const assert = require('assert');
   // New user: sign-up ends in a full demo
   await p.goto('' + require('url').pathToFileURL(__dirname).href + '/new-user.html');
   // The story: tap answers, see what the commute adds up to, hold to commit
-  await p.click('[data-sgo="50"]'); await p.click('[data-spick="stage"][data-val="jc1"]'); await p.click('[data-sgo="51"]');
+  assert.match(await txt('main'), /Made for NYJC Orientation/);
+  await p.click('[data-sgo="51"]');
+  assert.match(await txt('main'), /train ride to NYJC/, 'everyone is a JC1 at orientation, so the story starts at the train ride');
   await p.click('[data-sgo="52"]'); await p.click('[data-val="scroll"]'); await p.click('[data-sgo="53"]');
   await p.click('[data-val="never"]'); await p.click('[data-sgo="54"]');
   for (const n of [55, 56]) await p.click(`[data-sgo="${n}"]`);
@@ -55,9 +57,10 @@ const assert = require('assert');
   await p.click('[data-go="21"]');
   await p.fill('#ob-phone', '91234567'); await p.click('[data-obnext="21"]');
   await p.fill('#ob-otp', '123456'); await p.click('[data-obnext="22"]');
-  // JC only: a 33-year-old is turned away, a 17-year-old at Nanyang JC gets in
+  // NYJC JC1s only: the school is set, a 33-year-old is turned away, a 17-year-old gets in
+  assert.match(await txt('.fixed-field'), /Nanyang JC · JC1/);
   await p.fill('#ob-name', 'Issac'); await p.fill('#ob-birthday', '1993-03-14'); await p.dispatchEvent('#ob-birthday', 'change');
-  await p.selectOption('#ob-jc', 'Nanyang JC'); await p.click('[data-obnext="23"]');
+  await p.click('[data-obnext="23"]');
   assert.equal(await p.evaluate(() => state.step), 23, 'adults cannot sign up');
   await p.fill('#ob-birthday', `${new Date().getFullYear() - 17}-03-14`); await p.dispatchEvent('#ob-birthday', 'change');
   await p.click('[data-obnext="23"]');
@@ -68,6 +71,8 @@ const assert = require('assert');
   await p.click('[data-tab="10"]'); assert.match(await txt('main'), /Issac/);
   const ages = await p.evaluate(() => findMatches(state.commute).out.map(m => m.p.a));
   assert.ok(ages.length && ages.every(a => a >= 16 && a <= 18), 'everyone on the ride is a JC student aged 16-18');
+  assert.ok(await p.evaluate(() => [...PEOPLE, ...MET].every(x => !/\b(JC2|Sec \d|Poly|ITE|Uni)\b/.test(x.bio))), 'nobody is shown as anything but a JC1');
+  assert.equal(await p.evaluate(() => placeName(state.commute.to)), 'Nanyang Junior College', 'the daily commute ends at NYJC');
   assert.deepEqual(errors, []);
   // Verify with Singpass: the page runs at its real address, and a pretend helper plays Singpass's part
   const site = 'https://carriage-eob.pages.dev', live = 'https://carriage-live.dg2stn5mgd.workers.dev';
@@ -114,7 +119,7 @@ const assert = require('assert');
   });
   const startSignup = async () => {
     await sp.goto(site + '/new-user');
-    await sp.evaluate(() => { story.stage = 'jc1'; state.profile.phone = '91234567'; state.profile.otp = '123456'; state.interests.add('Gaming'); go(23); });
+    await sp.evaluate(() => { story.mins = 55; state.profile.phone = '91234567'; state.profile.otp = '123456'; state.interests.add('Gaming'); go(23); });
   };
   await startSignup();
   assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
@@ -122,10 +127,10 @@ const assert = require('assert');
   await sp.waitForSelector('.sp-done');
   assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   assert.equal(await sp.evaluate(() => location.hash), '', 'the ticket is taken out of the address bar');
-  assert.deepEqual(await sp.evaluate(() => [state.step, story.stage, state.profile.phone, state.interests.has('Gaming')]), [23, 'jc1', '91234567', true], 'answers so far survive the trip to Singpass');
+  assert.deepEqual(await sp.evaluate(() => [state.step, story.mins, state.profile.phone, state.interests.has('Gaming')]), [23, 55, '91234567', true], 'answers so far survive the trip to Singpass');
   assert.ok(await sp.$eval('#ob-birthday', el => el.disabled && el.value), 'the birthday comes from Singpass and is locked');
   assert.equal(await sp.inputValue('#ob-birthday'), dob17);
-  await sp.fill('#ob-name', 'Wei Ting'); await sp.selectOption('#ob-jc', 'Nanyang JC'); await sp.click('[data-obnext="23"]');
+  await sp.fill('#ob-name', 'Wei Ting'); await sp.click('[data-obnext="23"]');
   assert.equal(await sp.evaluate(() => state.step), 24, 'a verified 17-year-old carries on');
   // Creating the account saves it to Carriage's database
   const ticket = answer.slice('singpass='.length);
@@ -183,7 +188,7 @@ const assert = require('assert');
   await sp.waitForSelector('.sp-err');
   assert.match(await sp.textContent('.sp-err'), /not 16 to 18/);
   await sp.fill('#ob-name', 'Kai Xin'); await sp.fill('#ob-birthday', dob17); await sp.dispatchEvent('#ob-birthday', 'change');
-  await sp.selectOption('#ob-jc', 'Nanyang JC'); await sp.click('[data-obnext="23"]');
+  await sp.click('[data-obnext="23"]');
   assert.equal(await sp.evaluate(() => state.step), 23, 'Singpass said no, so a typed birthday is not enough');
   answer = 'singpass-error=cancelled';
   await startSignup();

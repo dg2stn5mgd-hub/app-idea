@@ -1,6 +1,6 @@
 # Carriage (working name)
 
-An app that helps JC students make friends with people who take the same MRT to school, starting with JC orientation. It's for making friends only: there's no dating mode.
+An app that helps JC1s make friends with schoolmates who take the same MRT to school. It launches at one school, **Nanyang Junior College (NYJC)**, during JC1 orientation, when everyone is new and keen to meet people, together with the orientation group leaders (OGLs). It's for making friends only: there's no dating mode.
 
 ## The idea
 
@@ -70,7 +70,7 @@ You're already on your way to school or work. If the other person runs late, get
 
 ## Safety rules (from day one)
 
-- **JC students only:** sign-up asks which JC you're in (from a list) and only accepts ages 16 to 18, and everyone only ever meets other JC students. On "About you", **Verify with Singpass** confirms the student's real name and age (only name and date of birth are asked for, never the NRIC), and anyone outside 16 to 18 is turned away. Singpass is still in testing, so only Singpass's test accounts work until the real version is approved.
+- **NYJC JC1s only:** the school is set to Nanyang JC (there's no list to pick from), sign-up only accepts ages 16 to 18 (some JC1s are retaking the year), and everyone only ever meets other NYJC JC1s. On "About you", **Verify with Singpass** confirms the student's real name and age (only name and date of birth are asked for, never the NRIC), and anyone outside 16 to 18 is turned away. Singpass is still in testing, so only Singpass's test accounts work until the real version is approved.
 - Nobody can see your stations or your time until you both wave.
 - Matches show only the part of the ride you share, never your full route.
 - Block and report are always one tap away.
@@ -78,7 +78,7 @@ You're already on your way to school or work. If the other person runs late, get
 
 ## Known challenges
 
-- **Not enough users at the start.** Matching needs people on the same route at the same time. Plan: launch on one line (Thomson-East Coast) or one school first, and allow a wider time window early on.
+- **Not enough users at the start.** Matching needs people on the same route at the same time. Plan: launch at one school, NYJC, during JC1 orientation (everyone rides to the same place, Lorong Chuan or Serangoon), and allow a wider time window early on.
 - **Timing.** People may need to leave a few minutes early to catch the same train. Buses may be easier because they come less often.
 - **Planning ahead is estimated; ride day is live.** LTA's live arrivals only cover the next ~30 minutes, so nobody can know tomorrow's exact bus. Matching ahead of time uses estimated times (about 25 km/h between stops, 5 min average wait, walks at 75 m a minute). On the day, the Ride day screen uses LTA's live arrivals ([server/](server/README.md)) to pick the actual bus, which takes care of rush-hour delays.
 - **Trains have no live arrival times.** LTA DataMall gives train disruptions, not the minute each train comes. Trains run every 2 to 5 minutes at peak, so the app says "be on the platform by 07:43, take the next train together".
@@ -103,11 +103,11 @@ You're already on your way to school or work. If the other person runs late, get
 ## Sign-up: a story first
 
 Inspired by SocialLite's onboarding, sign-up starts with a short story before the account details:
-1. **Welcome:** "Same train. New friends.", with two dots meeting on an MRT line and a wave.
-2. **Quick tap questions** (big option cards, one per screen): where you're at (starting JC1, already in JC, something else), how long your train ride is (a slider), what you do on the train, and whether you've ever made a friend on your commute.
-3. **The problem, from your own answers:** "You're not alone. But here's the thing…", then your two JC years as 800 squares, one per ride (2 years × 40 school weeks × 5 days × 2 rides), filling in as "alone on your phone". A full-green screen counts up the hours: "600 hours on the train in JC, next to people your age, without saying a word."
-4. **"It's not your fault"** (a carriage of people all on their phones), **"It doesn't have to be this way"**, and **Carriage vs other friend apps** (strike-throughs on the left, ticks on the right).
-5. **What you want from it** (picture cards), then **hold to commit**: press and hold, a circle floods the screen, and "See you on the train" leads into the account setup.
+1. **Welcome:** a "Made for NYJC Orientation" badge, "Same train. New friends.", with two dots meeting on an MRT line and a wave, and "Everyone's new at Orientation, so it's the easiest time to say hi."
+2. **Quick tap questions** (big option cards, one per screen): how long your train ride to NYJC is (a slider), what you do on the train, and whether you've ever made a friend on your commute. There's no "which year are you in" question: everyone is a JC1 at orientation.
+3. **The problem, from your own answers:** "You're not alone. But here's the thing…", then your two years at NYJC as 800 squares, one per ride (2 years × 40 school weeks × 5 days × 2 rides), filling in as "alone on your phone". A full-green screen counts up the hours: "600 hours on the train in JC, next to your own schoolmates, without saying a word."
+4. **"It's not your fault"** (a carriage of people all on their phones), **"It doesn't have to be this way"** ("At Orientation, everyone's new and keen to make friends"), and **Carriage vs other friend apps** (strike-throughs on the left, ticks on the right).
+5. **What you want from it** (picture cards, including "Friends outside my OG"), then **hold to commit**: press and hold, a circle floods the screen, and "See you on the train" leads into the account setup.
 
 For demos, every account-setup step has a **Skip** button (top right) that fills in sample details for anything left empty and jumps to the end of sign-up. Every number comes from the person's own answers, not made-up statistics. Each screen's title arrives first and the options follow one by one; going back slides the other way. Taps give a light **haptic tick**: vibration on Android, and on iPhone (iOS 18 and newer) a trick with a hidden switch control. The hold button ticks while you hold and gives a double tap when done.
 

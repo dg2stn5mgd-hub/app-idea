@@ -505,6 +505,9 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 /* Sign-up story */
 .story-hero { padding-top: 6px; }
 .story-hero h1 { font-size: 44px; line-height: 1.02; letter-spacing: -0.035em; }
+.o-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; width: fit-content; font-size: 13px; font-weight: 600; color: #b5583d; background: rgba(224, 122, 95, .14); padding: 5px 12px 5px 9px; border-radius: 999px; }
+.o-badge svg { width: 14px; height: 14px; fill: currentColor; }
+.fixed-field { display: block; padding: 13px 14px; border-radius: 14px; background: var(--fill); color: var(--text); font-weight: 600; }
 .hero-anim { position: relative; height: 130px; margin: 10px 4px 0; }
 .hero-anim.small { height: 80px; width: 100%; }
 .ha-line { position: absolute; left: 4%; right: 4%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: linear-gradient(90deg, var(--accent-light, #4f9a73), var(--accent)); }
@@ -667,9 +670,11 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 <script>
 // Which version of the prototype this page shows. new-user.html is the same file with this set to "new".
 const START_AS = "new";
-// Carriage is for JC students only: everyone is 16–18, and only meets other JC students
+// Carriage launches at one school, for its JC1s during orientation: everyone is 16–18
+// (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
-const BUILD = "12 Dec, 09:36";                 // when this version was made; build.py fills it in
+const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
+const BUILD = "12 Dec, 09:55";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -856,12 +861,8 @@ const GEN = {};
   }
 })();
 
-const JCS = ["Anderson Serangoon JC", "Anglo-Chinese JC", "Anglo-Chinese School (Independent)", "Catholic JC", "Dunman High School",
-  "Eunoia JC", "Hwa Chong Institution", "Jurong Pioneer JC", "Nanyang JC", "National JC", "Raffles Institution", "River Valley High School",
-  "St. Andrew's JC", "St. Joseph's Institution", "Tampines Meridian JC", "Temasek JC", "Victoria JC", "Yishun Innova JC"];
-
-// Everyone made up is a JC student too: aged 16–18, JC1 or JC2
-const jcLevel = (a, r) => a >= 18 ? "JC2" : a <= 16 ? "JC1" : r < 0.5 ? "JC1" : "JC2";
+// Everyone made up is a JC1 at the same school too, aged 16–18
+const jcLevel = () => "JC1";
 (function makeJC() {
   const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const ROLE = /^(Sec \d|JC\d|Poly Y\d|ITE Y\d|Uni Y\d|NS man|Intern|Nurse|Engineer|Designer|Teacher|Accountant|Barista|Analyst|Works near [^·]+?)( · |, )/;
@@ -872,7 +873,7 @@ const jcLevel = (a, r) => a >= 18 ? "JC2" : a <= 16 ? "JC1" : r < 0.5 ? "JC1" : 
     if (ROLE.test(p.bio)) p.bio = p.bio.replace(ROLE, lvl + "$2");
     else if (adult) p.bio = `${lvl} · ${GEN.ABOUT[p.i[0]] || "always on this train"}`;
   }
-  GEN.TEEN = ["JC1", "JC2"];
+  GEN.TEEN = ["JC1"];
 })();
 
 const QUESTIONS = ["What's your go-to food spot?", "What are you into right now?", "Best thing that happened this week?",
@@ -888,7 +889,7 @@ const EXTRA = {
 };
 const extra = p => EXTRA[p.n] || { spot:"I'll wave when I see you", handle:"@" + p.n.toLowerCase().replace(/\s+/g, ""), qa:[["What are you into right now?", p.i.join(", ")]] };
 
-const SCHOOL = "L:1.29812,103.88241|Dunman High School|Tanjong Rhu Rd";
+const SCHOOL = "L:1.35028,103.86650|Nanyang Junior College|Serangoon Ave 3";   // from OneMap: 128 Serangoon Ave 3
 const HOME = "L:1.30395,103.91380|Home|Blk 55 Marine Terrace";   // the demo user's home, a few minutes' walk from Marine Terrace MRT
 const state = {
   isNew: START_AS === "new",
@@ -899,7 +900,7 @@ const state = {
   questions: new Set(["What are you into right now?", "Dream car or dream trip?"]),
   answers: { "What are you into right now?": "Reading about index funds", "Dream car or dream trip?": "Nissan GT-R" },
   fb: null, friends: {}, theySayNo: false, fromMet: false, done: {}, mapWhole: false, showAll: false,
-  profile: { phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "", school: "", bio: "", photo: "", verified: null },
+  profile: { phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
   spError: "",
   days: new Set(["Mon","Tue","Wed","Thu","Fri"]), agree: false,
   chatWith: null, draft: "", openSec: null, openMet: null, waveTrip: {},
@@ -2173,7 +2174,7 @@ const screens = {
           ${[5,10,15].map(w => `<option value="${w}" ${w === state.window ? "selected" : ""}>Within ${w} minutes of my usual train</option>`).join("")}
         </select>
       </div>
-      <div class="note">You'll only be matched with other JC students, aged ${JC_MIN} to ${JC_MAX}. Nobody can see your stations or your time until you both wave at each other.</div>
+      <div class="note">You'll only be matched with other ${JC_SHORT} JC1s, aged ${JC_MIN} to ${JC_MAX}. Nobody can see your stations or your time until you both wave at each other.</div>
       <div class="spacer"></div>
       <button class="btn" data-go="10">Save</button>
     </main>`;
@@ -2381,7 +2382,7 @@ const screens = {
     <main class="fade">
       <div class="profile">${avatarOf(state.profile, "huge")}
         <h2>${esc(state.profile.name || "You")}, ${state.age}</h2>
-        <p class="muted">${state.profile.school ? esc(state.profile.school) : "Making friends on the MRT"}</p>
+        <p class="muted">${esc(state.profile.school || JC_NAME)} · JC1</p>
       </div>
       <div class="stats">${stats.map(([n, what]) => `<div><b>${n}</b><span>${what}</span></div>`).join("")}</div>
       <div class="group">
@@ -2392,7 +2393,7 @@ const screens = {
       <p class="note">Your daily commute is what Rides use, so you can check them anytime without searching. Use the Map for one-off trips.</p>
       ${accountCard()}
       <div class="group">
-        ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", 'data-toast="Nobody sees your stations or time until you both wave. Only JC students aged 16 to 18 can join, and they only meet each other. Ratings stay private."')}
+        ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", `data-toast="Nobody sees your stations or time until you both wave. Only ${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX} can join, and they only meet each other. Ratings stay private."`)}
         ${row(ICONS.share, "#e07a5f", "Tell a friend about Carriage", "", 'data-shareapp')}
       </div>
       <p class="small muted center">Carriage · version ${esc(BUILD)}</p>
@@ -2526,10 +2527,11 @@ const screens = {
 };
 
 // ---------- Sign-up flow for new users (steps 20–28) ----------
-// ---------- Sign-up story: a few taps about you, what your commute adds up to, and the fix (screens 50–63) ----------
+// ---------- Sign-up story: a few taps about you, what your commute adds up to, and the fix (screens 51–63) ----------
+// Everyone is a JC1 starting at orientation, so there's no "which year are you in" question.
 // Every number comes from your own answers: 2 years of JC × 40 school weeks × 5 days × 2 rides a day.
-const story = { stage: null, mins: 40, does: null, friend: null, goals: new Set(), slide: 0 };
-const STORY_STEPS = [50, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62];
+const story = { mins: 40, does: null, friend: null, goals: new Set(), slide: 0 };
+const STORY_STEPS = [51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62];
 const RIDES = 2 * 40 * 5 * 2;
 const rideHours = () => Math.round(RIDES * story.mins / 60);
 let storyTimers = [];
@@ -2558,15 +2560,9 @@ function storyChoices(key, list) {
 const fmtN = n => Math.round(n).toLocaleString("en-SG");
 
 Object.assign(screens, {
-  50() {
-    return `${storyTop(20)}<main class="story">
-      <div class="s-head"><h2>Where are you at?</h2><p class="muted">Choose one to get started</p></div>
-      ${storyChoices("stage", [["jc1", "Starting JC1", "New school, new faces"], ["jc", "In JC1", "Want to meet more people"], ["jc2", "In JC2", "Before A-levels take over"]])}
-      ${storyBtn("Continue", 51, !!story.stage)}</main>`;
-  },
   51() {
-    return `${storyTop(50)}<main class="story">
-      <div class="s-head"><h2>How long is your train ride to school?</h2><p class="muted">One way, door to door</p></div>
+    return `${storyTop(20)}<main class="story">
+      <div class="s-head"><h2>How long is your train ride to ${JC_SHORT}?</h2><p class="muted">One way, door to door</p></div>
       <div class="s-big"><b id="s-mins">${story.mins}</b><span>minutes</span></div>
       <input type="range" class="s-range" id="s-range" min="10" max="90" step="1" value="${story.mins}" aria-label="Minutes">
       <div class="s-range-ends small muted"><span>10 min</span><span>90 min</span></div>
@@ -2587,14 +2583,14 @@ Object.assign(screens, {
   54() {
     return `${storyTop(53)}<main class="story">
       <div class="s-head left"><h1 class="s-reveal">You're not alone.<br>But here's the thing…</h1>
-      <p class="muted s-late">If nothing changes, this is what your JC commute looks like.</p></div>
+      <p class="muted s-late">If nothing changes, this is what your commute to ${JC_SHORT} looks like.</p></div>
       ${storyBtn("Show me", 55)}</main>`;
   },
   55() {
     const alone = story.friend === "lots" ? 0.8 : story.friend === "some" ? 0.93 : 0.99;
     const cut = Math.round(RIDES * alone);
     return `${storyTop(54)}<main class="story">
-      <div class="s-head"><h2>Your two JC years,<br>ride by ride</h2></div>
+      <div class="s-head"><h2>Your two years at ${JC_SHORT},<br>ride by ride</h2></div>
       <div class="ride-grid" style="--n:${RIDES}">${Array.from({ length: RIDES }, (_, k) => `<i class="${k < cut ? "alone" : "friend"}" style="--i:${k}"></i>`).join("")}</div>
       <p class="s-caption" id="s-cap">Every square is one ride.</p>
       ${storyBtn("Continue", 56)}</main>`;
@@ -2603,7 +2599,7 @@ Object.assign(screens, {
     return `<div class="story-full">${storyTop(55)}<main class="story">
       <div class="s-center">
         <b class="s-huge" data-count="${rideHours()}">0</b>
-        <p class="s-huge-sub">hours on the train in JC,<br>next to people your age,<br>without saying a word.</p>
+        <p class="s-huge-sub">hours on the train in JC,<br>next to your own schoolmates,<br>without saying a word.</p>
       </div>
       ${storyBtn("Continue", 58)}</main></div>`;
   },
@@ -2621,13 +2617,13 @@ Object.assign(screens, {
       <div class="s-center">
         <div class="hero-anim small" aria-hidden="true"><div class="ha-line"></div><span class="ha-dot you"></span><span class="ha-dot them"></span><span class="ha-wave">👋</span></div>
         <h2>It doesn't have to be this way.</h2>
-        <p class="muted s-late">Carriage gives everyone a reason to say hi. You wave, they wave back, and you meet on the train you already take.</p>
+        <p class="muted s-late">At Orientation, everyone's new and keen to make friends. Carriage gives you a reason to say hi: you wave, they wave back, and you meet on the train you already take.</p>
       </div>
       ${storyBtn("Let's go", 60)}</main>`;
   },
   60() {
     const rows = [["Swipe on photos", "Matched on the train you already take"], ["Chat with strangers for days", "No chat until you meet"],
-      ["Meet somewhere new", "Meet in your own carriage"], ["Anyone can find you", "Only JC students, only aged 16–18"], ["One more thing to schedule", "No extra time: you're riding anyway"]];
+      ["Meet somewhere new", "Meet in your own carriage"], ["Anyone can find you", `Only ${JC_SHORT} JC1s, aged ${JC_MIN}–${JC_MAX}`], ["One more thing to schedule", "No extra time: you're riding anyway"]];
     return `${storyTop(59)}<main class="story">
       <div class="s-head"><h2>Carriage isn't like other friend apps</h2></div>
       <div class="s-table"><div class="s-th"><span>Other apps</span><span>Carriage</span></div>
@@ -2635,7 +2631,7 @@ Object.assign(screens, {
       ${storyBtn("Continue", 61)}</main>`;
   },
   61() {
-    const goals = [["school", "🏫", "A friend in my new school"], ["talk", "💬", "Someone to talk to"], ["study", "📚", "A study buddy"], ["fun", "🎵", "Just less boring rides"]];
+    const goals = [["school", "🏫", "Friends outside my OG"], ["talk", "💬", "Someone to talk to"], ["study", "📚", "A study buddy"], ["fun", "🎵", "Just less boring rides"]];
     return `${storyTop(60)}<main class="story">
       <div class="s-head left"><p class="muted">Carriage turns</p><h1>${fmtN(rideHours())} quiet hours</h1><p class="muted">into a chance to meet someone. What would you like from it?</p></div>
       <div class="s-goals">${goals.map(([v, ico, t], k) => `<button class="s-goal g-${v}" data-sgoal="${v}" aria-pressed="${story.goals.has(v)}" style="--k:${k}"><span class="s-goal-ico">${ico}</span><b>${t}</b><span class="s-radio"></span></button>`).join("")}</div>
@@ -2706,8 +2702,7 @@ function obCheck(step) {
     if (!pf.name.trim()) return "Add your first name.";
     const a = ageFrom(pf.birthday);
     if (a === null || a > 100) return "Add your birthday.";
-    if (a < JC_MIN || a > JC_MAX) return `Carriage is for JC students aged ${JC_MIN} to ${JC_MAX}.`;
-    if (!pf.school) return "Pick your JC.";
+    if (a < JC_MIN || a > JC_MAX) return `Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX}.`;
   }
   if (step === 24 && !myRoute(state.commute)) return "Pick two different places.";
   if (step === 24 && !state.days.size) return "Pick at least one day you ride.";
@@ -2726,10 +2721,11 @@ Object.assign(screens, {
         <span class="ha-stop" style="left:8%"></span><span class="ha-stop" style="left:36%"></span><span class="ha-stop" style="left:64%"></span><span class="ha-stop" style="left:92%"></span>
         <span class="ha-dot you"></span><span class="ha-dot them"></span><span class="ha-wave">👋</span>
       </div>
+      <span class="o-badge"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 6l4.3-.4z"/></svg>Made for ${JC_SHORT} Orientation</span>
       <h1>Same train.<br>New friends.</h1>
-      <p class="muted">Meet people from your school who ride your MRT line, on the ride you already take.</p>
+      <p class="muted">Everyone's new at Orientation, so it's the easiest time to say hi. Meet ${JC_SHORT} JC1s who take your train to school.</p>
       <div class="spacer"></div>
-      <button class="btn" data-sgo="50">Get started</button>
+      <button class="btn" data-sgo="51">Get started</button>
       <button class="back link center" data-existing>Already have an account? <b>Sign in</b></button>
     </main>`;
   },
@@ -2773,10 +2769,10 @@ Object.assign(screens, {
       ${pfInput("name", "First name", 'placeholder="e.g. Alex" autocomplete="given-name" maxlength="20"')}
       <div class="field"><label class="label" for="ob-birthday">Birthday</label>
         <input type="date" id="ob-birthday" data-keep="pf" data-field="birthday" value="${esc(pf.birthday)}" max="2013-12-31" min="1930-01-01" ${pf.verified ? "disabled" : ""}>
-        <span class="small muted">${pf.verified ? "From Singpass. " : ""}${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for JC students aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
+        <span class="small muted">${pf.verified ? "From Singpass. " : ""}${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
       </div>
       <div class="row">
-        <div class="field"><label class="label" for="ob-jc">Your JC</label><select id="ob-jc">${opts(JCS, pf.school)}</select></div>
+        <div class="field"><span class="label">School</span><span class="fixed-field">${esc(JC_NAME)} · JC1</span></div>
         <div class="field"><label class="label" for="ob-gender">Gender</label><select id="ob-gender">${opts(["Woman","Man","Prefer not to say"], pf.gender)}</select></div>
       </div>
       ${pfInput("bio", "One line about you (optional)", 'placeholder="e.g. Will talk F1 all day" maxlength="60"')}
@@ -2789,7 +2785,7 @@ Object.assign(screens, {
     return `${obTop(23, 4)}
     <main class="fade">
       <h2>Your daily commute</h2>
-      <p class="muted">The MRT ride you take most days. You can look at other trips later from the Map.</p>
+      <p class="muted">Your MRT ride to ${JC_SHORT} on school days. You can look at other trips later from the Map.</p>
       ${placeButton("from", "You start at", state.commute.from)}
       ${placeButton("to", "You get off at", state.commute.to)}
       <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"></div>
@@ -2826,7 +2822,7 @@ Object.assign(screens, {
       <div class="field"><label class="label" for="window">How flexible is your timing?</label>
         <select id="window">${[5,10,15].map(w => `<option value="${w}" ${w === state.window ? "selected" : ""}>Within ${w} minutes of my usual train</option>`).join("")}</select>
       </div>
-      <div class="note">You'll only ever see other JC students, aged ${JC_MIN} to ${JC_MAX}.</div>
+      <div class="note">You'll only ever see other ${JC_SHORT} JC1s, aged ${JC_MIN} to ${JC_MAX}.</div>
       <div class="spacer"></div>
       <button class="btn" data-obnext="26">Next</button>
     </main>`;
@@ -2862,7 +2858,7 @@ Object.assign(screens, {
         <span class="label">Interests</span>
         <div class="chips">${[...state.interests].map(x => `<span class="tag shared">${x}</span>`).join("")}</div>
       </div>
-      <div class="note nudge"><span><b>${n} ${n === 1 ? "person rides" : "people ride"}</b> your commute and ${n === 1 ? "is" : "are"} on Carriage.</span></div>
+      <div class="note nudge"><span><b>${n} ${JC_SHORT} JC1${n === 1 ? " rides" : "s ride"}</b> your commute and ${n === 1 ? "is" : "are"} on Carriage.</span></div>
       <div class="spacer"></div>
       <button class="btn" data-finish>See who rides with me</button>
     </main>`;
@@ -2932,7 +2928,7 @@ function singpassBlock(pf) {
     cancelled: "You cancelled the Singpass check. You can try again.", unavailable: "Singpass isn't available right now. Try again in a moment.",
     failed: "The Singpass check didn't work. Please try again." }[state.spError] || "";
   return `<div class="sp-box">
-    <p class="small">Carriage is only for JC students aged ${JC_MIN} to ${JC_MAX}. Singpass checks your name and age. Carriage never sees your NRIC.</p>
+    <p class="small">Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX}. Singpass checks your name and age. Carriage never sees your NRIC.</p>
     <button class="sp-btn" data-singpass aria-label="Verify with Singpass">${SINGPASS_BUTTON}</button>
     ${problem ? `<p class="small sp-err" role="alert">${problem}</p>` : ""}
     ${SINGPASS_TESTING ? `<p class="small muted">Singpass is in testing: only Singpass test accounts work for now.</p>` : ""}
@@ -3002,7 +2998,7 @@ async function loadAccount() {
 function useAccount(me) {
   const pf = state.profile, p = me.profile || {}, prefs = me.prefs || {};
   state.account = me;
-  Object.assign(pf, { name: me.firstName, birthday: me.dob, gender: p.gender || "", school: p.school || "", schoolType: p.schoolType || "", bio: p.bio || "",
+  Object.assign(pf, { name: me.firstName, birthday: me.dob, gender: p.gender || "", school: p.school || JC_NAME, schoolType: p.schoolType || "Junior college", bio: p.bio || "",
     verified: { name: me.verified.name, dob: me.dob, age: me.age, test: me.verified.test } });
   Object.assign(state, { age: me.age, minAge: prefs.minAge || JC_MIN, maxAge: prefs.maxAge || JC_MAX, window: prefs.window || 10 });
   if (me.interests && me.interests.length) state.interests = new Set(me.interests);
@@ -3402,7 +3398,6 @@ app.addEventListener("click", e => {
     if (!pf.name.trim()) pf.name = "Alex";
     const a = ageFrom(pf.birthday);
     if (a === null || a < JC_MIN || a > JC_MAX) pf.birthday = `${new Date().getFullYear() - 17}-03-14`;
-    if (!pf.school) { pf.school = "Nanyang JC"; pf.schoolType = "Junior college"; }
     if (!state.days.size) ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach(x => state.days.add(x));
     for (const x of ["Music", "Gaming", "Anime"]) if (state.interests.size < 3) state.interests.add(x);
     state.agree = true;
@@ -3532,7 +3527,6 @@ app.addEventListener("change", e => {
     rd.readAsDataURL(f);
     return;
   }
-  if (t.id === "ob-jc") { state.profile.school = t.value; state.profile.schoolType = "Junior college"; }
   if (t.id === "ob-gender") state.profile.gender = t.value;
   if (t.id === "ob-agree") state.agree = t.checked;
   if (t.id === "navTime" && t.value) state.nav.time = t.value;
