@@ -93,7 +93,7 @@ const assert = require('assert');
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
   // A pretend accounts server (the real one is server/accounts.js)
-  const fake = { account: null, sent: [], expireNext: false, rides: [], msgs: [], theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
+  const fake = { account: null, sent: [], expireNext: false, rides: [], people: {}, msgs: [], theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
   const waveState = () => { const at = Math.floor(Date.now() / 1000) - 7200, list = set => [...set].map(id => ({ id, at }));
     return { sent: list(fake.sentTo), matched: list(fake.matched), incoming: list([...fake.theyWaved].filter(id => !fake.sentTo.has(id) && !fake.matched.has(id) && !fake.hidden.has(id))) }; };
   const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
@@ -119,7 +119,9 @@ const assert = require('assert');
     if (route === 'POST /api/signout') return say(200, { signedOut: true });
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
     if (route === 'GET /api/waves') return say(200, waveState());
-    if (route === 'GET /api/rides') return say(200, { rides: fake.rides });
+    if (route === 'GET /api/rides') return say(200, { rides: fake.rides, people: fake.people });
+    if (route === 'POST /api/rides/met') { fake.rides.find(r => r.id === body.id).met.me = true; return say(200, { rides: fake.rides }); }
+    if (route === 'POST /api/rides/feedback') { const { id, ...fb } = body; fake.rides.find(r => r.id === id).feedback = fb; return say(200, { rides: fake.rides }); }
     if (route === 'POST /api/rides') {
       fake.rides.push({ id: 'ride-1', with: body.to, planner: true, day: body.day, plan: body.plan, status: 'planned', cancelledBy: null, mine: { spot: body.spot, answers: body.answers }, theirs: null });
       return say(200, { rides: fake.rides });
@@ -297,6 +299,54 @@ const assert = require('assert');
     return { out: f.out.map(m => m.p.n), later: f.outsideWindow.map(m => m.p.n), incoming: madeUp(state.incoming), chats: madeUp(state.chats), waves: madeUp(state.waves), met: metList().length }; });
   assert.deepEqual(real, { out: ['Bea · Cosmo OG 3'], later: ['Bea · Nexus OG 1'], incoming: 0, chats: 0, waves: 0, met: 0 }, 'two Beas told apart by their OG; no made-up waves, chats or rides');
   assert.ok(fake.sent.some(x => x.route === 'GET /api/riders' && x.auth === 'Bearer tok-1'), 'asked the server, signed in');
+  // Ride day with the first Bea: walk there, both tap "We've met", ride, part
+  const today = await sp.evaluate(() => sgDate());
+  fake.rides.push({ id: 'ride-3', with: 'r1', planner: true, day: today, status: 'booked', cancelledBy: null, plan: { ...fake.rides[0].plan, car: 4 },
+    mine: { spot: 'Red bag', answers: {} }, theirs: { spot: 'Blue cap', answers: {} }, met: { me: false, them: false }, feedback: null, outcome: null });
+  await sp.evaluate(() => loadRides());
+  await sp.waitForFunction(n => state.booked && state.booked.n === n && state.booked.stage === 'today', bea1);
+  await tap({ startride: '' });
+  await sp.waitForFunction(() => state.step === 30 && state.navi && state.navi.p.real, null, { timeout: 15000 });
+  await sp.evaluate(() => { state.navi.phase = 'meeting'; updateNavUI(); });
+  await sp.click('[data-navmet]');
+  await sp.waitForFunction(() => state.navi.phase === 'confirming' && !!document.querySelector('[data-navtogether]'));
+  assert.equal(fake.sent.filter(x => x.route === 'POST /api/rides/met').pop().body.id, 'ride-3');
+  fake.rides[2].met.them = true;
+  await sp.evaluate(() => loadRides()); await toastSays(/You both confirmed/);
+  assert.equal(await sp.evaluate(() => state.navi.phase), 'together');
+  assert.equal(await sp.evaluate(n => (state.chats[n] || []).filter(x => !x.me && !x.id).length, bea1), 0, "no made-up messages from a real person");
+  await sp.click('[data-navsplit]');
+  await sp.waitForFunction(() => state.step === 6);
+  assert.deepEqual(await sp.evaluate(() => [state.fbRide, JSON.parse(localStorage.getItem('carriage-over'))]), ['ride-3', ['ride-3']]);
+  // The private feedback: sharing needs a contact
+  for (const [fb, val] of [['rate', 'great'], ['again', 'yes'], ['share', 'yes']]) await tap({ fb, val });
+  await tap({ submit: '' }); await toastSays(/Add your Telegram so Bea · Cosmo OG 3 can find you/);
+  await sp.fill('#handle', '@weiting');
+  await tap({ submit: '' });
+  await sp.waitForFunction(() => state.step === 7);
+  assert.deepEqual(fake.sent.filter(x => x.route === 'POST /api/rides/feedback').pop().body, { id: 'ride-3', rate: 'great', again: 'yes', share: 'yes', ctype: 'Telegram', handle: '@weiting' });
+  assert.match(await sp.textContent('main'), /We'll tell you if Bea · Cosmo OG 3 says yes too/);
+  assert.equal(await sp.evaluate(() => state.booked), null, 'the ride is over: not on the home screen any more');
+  assert.deepEqual(await sp.evaluate(n => [metPerson(n).status, canChat(n), newFb().handle], bea1), ['waiting', false, '@weiting']);
+  // Bea said yes to both: friends, her contact, free chat
+  fake.rides[2].outcome = { again: true, friends: true, contact: { type: 'Instagram', handle: 'bea.k' } };
+  await sp.evaluate(() => loadRides()); await toastSays(/You and Bea · Cosmo OG 3 are now friends/);
+  assert.match(await sp.textContent('main'), /You and Bea · Cosmo OG 3 are now friends.*Instagram bea\.k.*got your Telegram: @weiting/s);
+  assert.deepEqual(await sp.evaluate(n => { const m = metPerson(n); return [m.status, m.ctype, m.handle, canChat(n)]; }, bea1), ['friends', 'Instagram', 'bea.k', true]);
+  await tap({ tab: '8' }); await tap({ mfold: 'friends' });
+  assert.match(await sp.textContent('main'), /1 ride · 1 friend.*Instagram bea\.k/s);
+  await tap({ chat: bea1 });
+  await sp.fill('#chatmsg', 'That was fun! Same train tomorrow?');
+  await sp.click('[data-send]');
+  await sp.waitForFunction(() => (state.chats[state.chatWith] || []).some(x => x.text === 'That was fun! Same train tomorrow?' && x.id));
+  assert.equal(fake.sent.filter(x => x.route === 'POST /api/messages').pop().body.text, 'That was fun! Same train tomorrow?');
+  // A friend who's no longer on your train still shows up, from the ride
+  const gone = await sp.evaluate(() => { state.riders = state.riders.filter(r => r.id !== 'r1');
+    applyRides(state.realRides, true, { r1: { name: 'Bea', age: 17, bio: '', interests: [], og: 'Cosmo OG 3' } });
+    const m = metPerson('Bea'); return [m.status, m.onTrain, canChat('Bea')]; });
+  assert.deepEqual(gone, ['friends', false, true]);
+  await sp.evaluate(() => loadRiders());
+  await sp.waitForFunction(n => metPerson(n) && metPerson(n).onTrain, bea1);
   await sp.click('[data-tab="10"]');
   assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later

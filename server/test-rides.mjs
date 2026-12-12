@@ -68,7 +68,8 @@ let rideId;
   const [mine] = r.body.rides;
   rideId = mine.id;
   assert.deepEqual({ ...mine, id: undefined }, { id: undefined, with: B.id, planner: true, day: sgDay(1), plan, status: "planned", cancelledBy: null,
-    mine: { spot: "Red bag", answers: { "Song on repeat?": "Golden Hour" } }, theirs: null });
+    mine: { spot: "Red bag", answers: { "Song on repeat?": "Golden Hour" } }, theirs: null,
+    met: { me: false, them: false }, feedback: null, outcome: null });
   const [theirs] = await ridesOf(B);
   assert.equal(theirs.id, rideId);
   assert.equal(theirs.planner, false);

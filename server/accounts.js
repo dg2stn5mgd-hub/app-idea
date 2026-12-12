@@ -20,6 +20,8 @@
 //   POST   /api/rides            { to, day, plan, spot, answers }          plan a ride with a match
 //   POST   /api/rides/accept     { id, spot, answers }                     accept a plan someone sent you
 //   POST   /api/rides/cancel     { id }                                    cancel a plan
+//   POST   /api/rides/met        { id }                                    "We've met" on the platform
+//   POST   /api/rides/feedback   { id, rate, again, share, ctype, handle } your private answers after the ride
 //   GET    /api/messages?after=N                                           your messages (after message N)
 //   POST   /api/messages         { to, text }                              send a message
 //
@@ -63,6 +65,8 @@ export async function handleApi(request, env, url, reply) {
     if (route === "POST /api/rides") return reply(await planRide(request, env), 200, env);
     if (route === "POST /api/rides/accept") return reply(await acceptRide(request, env), 200, env);
     if (route === "POST /api/rides/cancel") return reply(await cancelRide(request, env), 200, env);
+    if (route === "POST /api/rides/met") return reply(await rideMet(request, env), 200, env);
+    if (route === "POST /api/rides/feedback") return reply(await rideFeedback(request, env), 200, env);
     if (route === "GET /api/messages") return reply(await messagesOf(env, await signedIn(request, env), url.searchParams.get("after")), 200, env);
     if (route === "POST /api/messages") return reply(await sendMessage(request, env), 200, env);
     throw new Problem(404, "No such address.", "not_found");
@@ -330,15 +334,44 @@ const PLAN_DAYS = 14;    // how far ahead a ride can be planned
 const sgToday = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);
 const ACTIVE = "status IN ('planned', 'booked') AND day >= ?";
 
+// Your rides: plans from the last week on, and every ride you've been on (for "People you've met").
+// Your own feedback comes back; theirs never does. Only what you both said yes to is shared, once you've both answered.
 async function ridesOf(env, me) {
-  const { results } = await env.DB.prepare("SELECT * FROM rides WHERE (a_id = ? OR b_id = ?) AND day >= ? ORDER BY day, created_at")
+  const { results } = await env.DB.prepare("SELECT * FROM rides WHERE (a_id = ? OR b_id = ?) AND (day >= ? OR status = 'booked') ORDER BY day, created_at")
     .bind(me.id, me.id, sgToday(-7)).all();
-  return { rides: (results || []).map(r => {
-    const planner = r.a_id === me.id;
+  const rides = (results || []).map(r => {
+    const planner = r.a_id === me.id, myFb = parse(planner ? r.a_fb : r.b_fb, null), theirFb = parse(planner ? r.b_fb : r.a_fb, null);
     return { id: r.id, with: planner ? r.b_id : r.a_id, planner, day: r.day, plan: parse(r.plan, {}), status: r.status,
       cancelledBy: r.cancelled_by ? (r.cancelled_by === me.id ? "me" : "them") : null,
-      mine: parse(planner ? r.a_part : r.b_part, null), theirs: parse(planner ? r.b_part : r.a_part, null) };
-  }) };
+      mine: parse(planner ? r.a_part : r.b_part, null), theirs: parse(planner ? r.b_part : r.a_part, null),
+      met: { me: !!(myFb && myFb.met), them: !!(theirFb && theirFb.met) },
+      feedback: myFb && myFb.rate ? { rate: myFb.rate, again: myFb.again, share: myFb.share, ctype: myFb.ctype, handle: myFb.handle } : null,
+      outcome: outcomeOf(myFb, theirFb) };
+  });
+  // Who each ride is with, so people you've met still show up after your commute changes
+  const ids = [...new Set(rides.map(r => r.with))], people = {};
+  for (let k = 0; k < ids.length; k += 90) {
+    const part = ids.slice(k, k + 90);
+    const { results: us } = await env.DB.prepare(`SELECT id, first_name, dob, profile, interests, og FROM users WHERE id IN (${part.map(() => "?").join(",")})`)
+      .bind(...part).all();
+    for (const u of us || []) people[u.id] = { name: u.first_name, age: ageOn(u.dob), bio: parse(u.profile, {}).bio || "", interests: parse(u.interests, []), og: u.og || null };
+  }
+  return { rides, people };
+}
+// After both have answered: ride again if both said yes; friends (and each other's contact) if both said yes to sharing.
+// Nobody learns who said no, or anyone's rating.
+function outcomeOf(mine, theirs) {
+  if (!mine || !mine.rate || !theirs || !theirs.rate) return null;
+  const showed = mine.rate !== "noshow" && theirs.rate !== "noshow";
+  const friends = showed && mine.share === "yes" && theirs.share === "yes";
+  return { again: showed && mine.again === "yes" && theirs.again === "yes", friends,
+    contact: friends ? { type: theirs.ctype, handle: theirs.handle } : null };
+}
+// Free chat: once you've been on a ride together and both wanted to ride again or stay in touch
+async function canChatFreely(env, x, y) {
+  const { results } = await env.DB.prepare("SELECT a_id, a_fb, b_fb FROM rides WHERE ((a_id = ? AND b_id = ?) OR (a_id = ? AND b_id = ?)) AND status = 'booked' AND a_fb IS NOT NULL AND b_fb IS NOT NULL")
+    .bind(x, y, y, x).all();
+  return (results || []).some(r => { const o = outcomeOf(parse(r.a_fb, null), parse(r.b_fb, null)); return o && (o.again || o.friends); });
 }
 const activeRide = (env, x, y) => env.DB.prepare(`SELECT * FROM rides WHERE ((a_id = ? AND b_id = ?) OR (a_id = ? AND b_id = ?)) AND ${ACTIVE}`)
   .bind(x, y, y, x, sgToday(-1)).first();
@@ -395,6 +428,34 @@ async function cancelRide(request, env) {
   return ridesOf(env, me);
 }
 
+// The ride day has come (test people can skip ahead, to try the whole thing in one go)
+async function bookedRideNow(env, me, body) {
+  const r = await myRide(env, me, body);
+  if (r.status !== "booked") throw new Problem(409, r.status === "cancelled" ? "That ride was cancelled." : "That ride hasn't been accepted yet.", "ride_" + r.status);
+  if (r.day > sgToday() && me.src === "singpass") throw new Problem(409, "That ride hasn't happened yet.", "ride_later");
+  return r;
+}
+async function saveFb(env, me, r, change) {
+  const col = r.a_id === me.id ? "a_fb" : "b_fb", fb = { ...parse(r[col], {}), ...change };
+  await env.DB.prepare(`UPDATE rides SET ${col} = ?, updated_at = ? WHERE id = ?`).bind(JSON.stringify(fb), now(), r.id).run();
+}
+async function rideMet(request, env) {
+  const me = await signedIn(request, env), r = await bookedRideNow(env, me, await readBody(request));
+  await saveFb(env, me, r, { met: true });
+  return ridesOf(env, me);
+}
+async function rideFeedback(request, env) {
+  const me = await signedIn(request, env), body = await readBody(request), r = await bookedRideNow(env, me, body);
+  const rate = ["great", "okay", "meh", "noshow"].includes(body.rate) ? body.rate : bad("How did the ride go?");
+  const yes = v => v === "yes" ? "yes" : "no";
+  const showed = rate !== "noshow", again = showed ? yes(body.again) : "no", share = showed ? yes(body.share) : "no";
+  const ctype = ["Telegram", "Instagram", "Phone"].includes(body.ctype) ? body.ctype : "Telegram";
+  const handle = share === "yes" ? text(body.handle, 40, "Your contact") : "";
+  if (share === "yes" && !handle) bad(`Add your ${ctype} so they can find you.`);
+  await saveFb(env, me, r, { rate, again, share, ctype: share === "yes" ? ctype : "", handle });
+  return ridesOf(env, me);
+}
+
 // ---------- messages ----------
 // Before meeting, only these (the app's quick messages and ride-day messages), and only with a ride planned
 export const QUICK_MESSAGES = ["Running late, I'll take the next one", "I'm on the train", "I'm in the carriage now", "Can't make it today",
@@ -414,9 +475,10 @@ async function sendMessage(request, env) {
   const me = await signedIn(request, env), body = await readBody(request), to = personId(body, "to");
   const msg = text(body.text, 300, "A message");
   if (!msg) bad("Write a message first.");
-  const ride = await activeRide(env, me.id, to);
-  if (!ride) throw new Problem(403, "You can message someone once you've planned a ride together.", "no_chat");
-  if (!QUICK_MESSAGES.includes(msg)) throw new Problem(403, "Before your first ride you can only send quick messages. Save the talking for the train.", "quick_only");
+  if (!(await canChatFreely(env, me.id, to))) {
+    if (!(await activeRide(env, me.id, to))) throw new Problem(403, "You can message someone once you've planned a ride together.", "no_chat");
+    if (!QUICK_MESSAGES.includes(msg)) throw new Problem(403, "Before your first ride you can only send quick messages. Save the talking for the train.", "quick_only");
+  }
   const t = now();
   const sent = await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?").bind(me.id, t - 3600).first("n");
   if (sent >= MESSAGES_PER_HOUR) throw new Problem(429, "That's a lot of messages. Take a break and try again later.", "too_many_messages");
