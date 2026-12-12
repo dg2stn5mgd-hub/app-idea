@@ -9,9 +9,20 @@ const assert = require('assert');
   const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ').trim();
   // Existing user: every tab
   await p.goto('' + require('url').pathToFileURL(__dirname).href + '/index.html');
-  assert.match(await txt('.map-meta'), /min/);
-  await p.click('[data-tab="4"]'); assert.match(await txt('main'), /Waved at you/);
-  await p.click('[data-sec="ride"]'); assert.ok(await p.$('.fold.open.anim'), 'fold opens with animation');
+  // Opens on Rides: best match first, people you can swipe through, then rows that open. No Map tab.
+  assert.match(await txt('main'), /Your best match today.*On your ride.*Waved at you.*A bit earlier or later/);
+  assert.strictEqual((await p.$$('.tab')).length, 4, 'four tabs: Rides, Chats, Met, Me');
+  assert.ok(!(await p.$('[data-tab="0"]')), 'no Map tab');
+  const best1 = await txt('.best-name');
+  await p.click('[data-skipbest]'); const best2 = await txt('.best-name');
+  assert.notStrictEqual(best1, best2, 'Skip shows the next best match');
+  const bestName = await p.evaluate(() => document.querySelector('.best [data-wave]').dataset.wave);
+  await p.click('.best [data-wave]'); assert.ok(await p.evaluate(n => state.waves[n] === 'sent', bestName), 'wave from the best match card');
+  assert.ok(!(await txt('.best-name')).startsWith(bestName.split(' ')[0] + ','), 'someone you waved at is not shown as best match again');
+  assert.ok((await p.$$('.rail-card')).length >= 3, 'people on your ride in a sideways row');
+  await p.click('[data-sec="waved"]'); assert.ok(await p.$('.fold.waved.open.anim'), 'Waved at you opens with animation');
+  assert.match(await txt('.fold.waved'), /Wave back/);
+  await p.click('.rides-all'); assert.ok((await p.$$('.ride-list .card')).length >= 3, 'See all shows everyone on your ride');
   await p.click('[data-tab="12"]'); assert.match(await txt('main'), /Met before/);
   await p.click('[data-chat]'); await p.fill('.composer input', 'hello'); await p.click('.send-btn');
   await p.waitForTimeout(1900); assert.ok((await p.$$('.bubble')).length >= 3, 'message sent and replied');
@@ -20,7 +31,7 @@ const assert = require('assert');
   await p.click('[data-tab="10"]'); assert.match(await txt('.stats'), /rides.*friends.*on your ride/);
   await p.click('.set-row[data-go="2"]'); assert.match(await txt('main'), /What do you like talking about/);
   // Tab bubble sits in the current tab
-  await p.click('[data-tab="0"]'); assert.ok(await p.$('.tab[aria-current="page"] .tab-bubble'));
+  await p.click('[data-tab="4"]'); assert.ok(await p.$('.tab[aria-current="page"] .tab-bubble'));
   // Book a ride, then live through it: the night before, the morning, walking, meeting, riding, ride over
   const name = await p.evaluate(() => { const m = findMatches(state.commute).out[0]; state.waves[m.p.n] = 'mutual'; state.planFor = m.p.n; state.plan = null; go(5); return m.p.n; });
   const first = new RegExp(name.split(' ')[0]);
@@ -216,7 +227,7 @@ const assert = require('assert');
   await sp.click('[data-finish]');
   // A real account sees the real students on its train, and none of the demo's made-up people
   await sp.waitForFunction(() => typeof state !== 'undefined' && (state.riders || []).length === 2);
-  assert.match(await sp.textContent('main'), /1 person is on your ride/);
+  assert.match((await sp.textContent('main')).replace(/\s+/g, ' '), /Waved at you ?1 B Bea · Cosmo OG 3 .*A bit earlier or later ?1 B Bea · Nexus OG 1/);
   const card = await sp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = waveCard(findMatches(state.commute).out[0], ''); return d.textContent.replace(/\s+/g, ' '); });
   assert.match(card, /Bea · Cosmo OG 3, 17 ?(Same OG as you)?Debate club .*2 stops together · from Marine Terrace · around \d\d:\d\d Music/);
   assert.doesNotMatch(card, /undefined|NaN/);

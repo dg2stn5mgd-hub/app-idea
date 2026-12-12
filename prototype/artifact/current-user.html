@@ -211,7 +211,7 @@ section.list > div { display: flex; flex-direction: column; gap: 2px; }
 .screen { flex: 1; display: flex; flex-direction: column; }
 /* The tab bar: a floating glass capsule, with a bubble that slides to the tab you pick */
 .tabbar { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; margin-inline: auto; width: min(396px, calc(100% - 24px)); z-index: 600;
-  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border-radius: 32px;
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; border-radius: 32px;
   background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255,255,255,.55); }
 .tab { position: relative; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0; background: none; border: 0; color: var(--fg);
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; cursor: pointer; border-radius: 26px; z-index: 0; }
@@ -424,6 +424,56 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .send-btn svg { width: 18px; height: 18px; fill: currentColor; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .waved .card { box-shadow: 0 0 0 1.5px var(--match-soft), var(--shadow); }
+/* Rides home: best match, people you can swipe through, then rows that open */
+.rides-home { gap: 12px; }
+.best { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; color: #fff; border-radius: 26px; padding: 18px;
+  background: linear-gradient(150deg, var(--accent), #3f8462 60%, var(--accent-light)); box-shadow: 0 10px 26px rgba(47, 107, 79, .28); }
+.best::after { content: ""; position: absolute; right: -50px; top: -50px; width: 170px; height: 170px; border-radius: 50%; background: rgba(255, 255, 255, .07); pointer-events: none; }
+.best-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.best-who { display: flex; align-items: center; gap: 12px; }
+.best-who .avatar { width: 56px; height: 56px; font-size: 21px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .55); }
+.best-who > div:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.best-name { color: #fff; font-family: var(--font-display); font-size: 21px; font-weight: 700; }
+.best-who span { font-size: 13.5px; opacity: .88; }
+.best-why { display: flex; flex-wrap: wrap; gap: 6px; }
+.best-why span { font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, .16); padding: 4px 10px; border-radius: 999px; }
+.best-bio { font-size: 14px; opacity: .9; margin: 0; }
+.best-acts { display: flex; gap: 8px; }
+.best-btn { font: inherit; font-weight: 700; font-size: 15px; flex: 1; border: 0; border-radius: 999px; padding: 12px 16px; background: #fff; color: var(--accent); cursor: pointer; }
+.best-btn.ghost { flex: none; background: rgba(255, 255, 255, .16); color: #fff; }
+.rides-h { display: flex; align-items: center; gap: 8px; margin: 10px 2px -2px; }
+.rides-h b { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--fg); flex: 1; display: flex; }
+.rides-h b + .rides-count { margin-left: -2px; }
+.rides-h:has(.rides-count) b { flex: none; }
+.rides-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--muted); }
+.rides-count.waved { background: var(--danger); }
+.rides-all { font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 4px 0; margin-left: auto; cursor: pointer; }
+.rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; margin: 0 -20px; padding: 4px 20px 10px; scrollbar-width: none; }
+.rail::-webkit-scrollbar { display: none; }
+.rail-card { flex: none; width: 136px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 14px 10px 12px; border: 0; font: inherit; color: var(--fg); }
+.rail-card .avatar { width: 58px; height: 58px; font-size: 21px; margin-bottom: 4px; }
+.rail-card > b { font-size: 16px; }
+.rail-card .small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rail-tags { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-height: 18px; }
+.rail-card .tag { font-size: 11.5px; padding: 1px 8px; }
+.rail-btn { font: inherit; font-size: 13.5px; font-weight: 700; width: 100%; margin-top: 6px; border: 0; border-radius: 999px; padding: 8px 0; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.rail-btn.solid { background: var(--accent); color: var(--on-accent); }
+.rail-state { width: 100%; margin-top: 6px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.rail-card.more { justify-content: center; background: var(--fill); box-shadow: none; cursor: pointer; }
+.rail-card.more b { font-size: 24px; }
+.fold-names { flex: 1; min-width: 0; font-size: 15px; color: var(--text); }
+.fold-names b { color: var(--fg); font-weight: 600; }
+.rides-home .fold-head { padding: 12px 16px; }
+.rides-home .faces { margin-left: 8px; }
+.rides-home .face { width: 34px; height: 34px; font-size: 13px; }
+.rides-home .face, .rides-home .fold.waved .face { background: var(--avatar); color: #fff; }
+.rides-home .tone1, .rides-home .fold.waved .face.tone1 { background: linear-gradient(160deg, #d6b48e, #b08a63); }
+.rides-home .tone2, .rides-home .fold.waved .face.tone2 { background: linear-gradient(160deg, #bfb39b, #948770); }
+.rides-home .tone3, .rides-home .fold.waved .face.tone3 { background: linear-gradient(160deg, #d9c3a5, #b39b7b); }
+.rides-home .tone4, .rides-home .fold.waved .face.tone4 { background: linear-gradient(160deg, #c4a98a, #9c8263); }
+.ride-list { display: flex; flex-direction: column; gap: 12px; }
+.rides-foot { margin-top: 6px; }
 /* Folding groups (Rides, Met) */
 .fold { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .fold.waved { box-shadow: 0 0 0 1.5px var(--match-fill), var(--shadow); }
@@ -685,7 +735,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 17:18";                 // when this version was made; build.py fills it in
+const BUILD = "13 Dec, 01:43";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -904,13 +954,13 @@ const SCHOOL = "L:1.35028,103.86650|Nanyang Junior College|Serangoon Ave 3";   /
 const HOME = "L:1.30395,103.91380|Home|Blk 55 Marine Terrace";   // the demo user's home, a few minutes' walk from Marine Terrace MRT
 const state = {
   isNew: START_AS === "new",
-  step: 0, from: HOME, to: SCHOOL, time: "07:40",
+  step: 4, from: HOME, to: SCHOOL, time: "07:40",
   interests: new Set(["Investing","Cars"]), age: 17, mode: "friends", minAge: 16, maxAge: 18,
   window: 10, waves: { "Wei Ling": "sent", "Bryan": "sent" }, planFor: null, car: 3, day: "Tomorrow", plan: null,
   spot: "Black backpack, standing by the door",
   questions: new Set(["What are you into right now?", "Dream car or dream trip?"]),
   answers: { "What are you into right now?": "Reading about index funds", "Dream car or dream trip?": "Nissan GT-R" },
-  fb: null, friends: {}, theySayNo: false, fromMet: false, done: {}, mapWhole: false, showAll: false,
+  skipBest: [], fb: null, friends: {}, theySayNo: false, fromMet: false, done: {}, mapWhole: false, showAll: false,
   profile: { ogCode: "", og: "", phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
   spError: "",
   days: new Set(["Mon","Tue","Wed","Thu","Fri"]), agree: false,
@@ -1992,7 +2042,7 @@ function rideCard() {
 async function loadLineStatus(line) {
   try { const t = await getLive("/train-alerts"); state.lineStatus = { live: true, ok: t.normal && !(t.affected || []).some(a => a.line === lineInfo(line).short) }; }
   catch (e) { state.lineStatus = { live: false, ok: true }; }
-  if (state.step === 0) render();
+  if (state.step === 4) render();
 }
 function viaChips(target, via) {
   return `<div class="seg three">${[["any", "Fastest"], ["mrt", "MRT only"], ["bus", "Bus only"]].map(([v, l]) =>
@@ -2137,6 +2187,47 @@ function spotAndWarmups(p) {
       </div>`;
 }
 
+// Rides home: the person on your train you have the most in common with (Skip shows the next one)
+function bestMatch(people) {
+  const free = people.filter(m => !state.waves[m.p.n] && !state.friends[m.p.n] && !state.declined[m.p.n]
+    && !(state.booked && state.booked.n === m.p.n));
+  const left = free.filter(m => !state.skipBest.includes(m.p.n));
+  const pool = left.length ? left : free;
+  return pool.reduce((a, m) => !a || m.score + (sameOg(m.p) ? 4 : 0) > a.score + (sameOg(a.p) ? 4 : 0) ? m : a, null);
+}
+const toneOf = n => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
+const firstName = n => n.split(" ")[0];
+function bestCard({ p, o, shared }) {
+  const why = [sameOg(p) ? "Same OG" : "", ...shared.slice(0, 2), o.diff === 0 ? "Same train" : `${o.stops} stops together`].filter(Boolean);
+  return `<section class="best">
+    <span class="best-label">Your best match today</span>
+    <div class="best-who"><div class="avatar big tone${toneOf(p.n)}">${esc(p.n[0])}</div>
+      <div><b class="best-name">${esc(p.n)}, ${p.a}</b><span>With you from ${esc(o.start)} · ${fmt(o.at)}</span></div></div>
+    <div class="best-why">${why.map(x => `<span>${esc(x)}</span>`).join("")}</div>
+    ${p.bio ? `<p class="best-bio">${esc(p.bio)}</p>` : ""}
+    <div class="best-acts">${state.incoming[p.n]
+      ? `<button class="best-btn" data-waveback="${esc(p.n)}">Wave back at ${esc(firstName(p.n))}</button>`
+      : `<button class="best-btn" data-wave="${esc(p.n)}">Wave at ${esc(firstName(p.n))}</button>`}
+      <button class="best-btn ghost" data-skipbest="${esc(p.n)}">Skip</button></div>
+  </section>`;
+}
+// One person in the sideways row on Rides
+function railCard({ p, o, shared }) {
+  const w = state.waves[p.n];
+  const tags = [...shared, ...p.i.filter(x => !shared.includes(x))].slice(0, 2);
+  const action = state.friends[p.n] ? `<span class="rail-state">Friends</span>`
+    : state.incoming[p.n] && !w && !state.declined[p.n] ? `<button class="rail-btn" data-waveback="${esc(p.n)}">Wave back</button>`
+    : w === "mutual" ? `<button class="rail-btn solid" data-plan="${esc(p.n)}">Plan a ride</button>`
+    : w === "sent" ? `<span class="rail-state">Waiting</span>`
+    : `<button class="rail-btn" data-wave="${esc(p.n)}">Wave</button>`;
+  return `<article class="rail-card" role="listitem">
+    <div class="avatar big tone${toneOf(p.n)}">${esc(p.n[0])}</div>
+    <b>${esc(firstName(p.n))}</b>
+    <span class="small muted">From ${esc(o.start)}</span>
+    ${sameOg(p) ? `<span class="tag same-og">Same OG</span>` : `<span class="rail-tags">${tags.map(esc).join(" · ")}</span>`}
+    ${action}
+  </article>`;
+}
 const screens = {
   0() {
     const r = myRoute(state.nav);
@@ -2289,28 +2380,47 @@ const screens = {
       </section>`;
     };
     const next = state.booked && findPerson(state.booked.n);
+    const best = bestMatch(rest);
+    const railPeople = rest.length > 1 && best ? rest.filter(m => m.p.n !== best.p.n) : rest;
+    const showRail = railPeople.slice(0, 8);
+    const isEmpty = state.account && !out.length && !others.length && !incoming.length;
+    // A row you tap to open or close, like "Waved at you": faces, then their names
+    const row = (key, title, people, body, emptyText, hint) => {
+      const open = state.openSec === key;
+      const names = people.slice(0, 2).map(m => `<b>${esc(m.p.n)}</b>`);
+      const text = !people.length ? `<span class="muted">${emptyText}</span>`
+        : people.length <= 2 ? names.join(" and ") : `${names.join(", ")} and <b>${people.length - 2 === 1 ? esc(people[2].p.n) : (people.length - 2) + " more"}</b>`;
+      return `<div class="rides-h"><b>${title}</b>${people.length ? `<span class="rides-count ${key}">${people.length}</span>` : ""}</div>
+      <section class="fold ${key}${open ? " open" : ""}${open && state.justOpened === key ? " anim" : ""}">
+        <button class="fold-head" data-sec="${key}" aria-expanded="${open}">
+          ${people.length ? `<span class="faces">${people.slice(0, 3).map(m => `<span class="face tone${toneOf(m.p.n)}">${esc(m.p.n[0])}</span>`).join("")}</span>` : ""}
+          <span class="fold-names">${text}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        ${open && people.length ? `<div class="fold-body list"><p class="small muted">${hint}</p>${body}</div>` : ""}
+      </section>`;
+    };
     return `${header(null)}
-    <main class="fade">
-      ${next ? `<button class="next-ride" data-ticket><span class="label">Your next ride · ${rideDay()}</span>
+    <main class="fade rides-home">
+      ${installTip()}
+      ${state.booked && state.booked.stage !== "booked" ? rideCard() : next ? `<button class="next-ride" data-ticket><span class="label">Your next ride · ${rideDay()}</span>
         <b>${esc(next.p.n)} · ${fmt(next.o.at)} at ${esc(next.o.start)}</b><span class="small muted">Carriage ${Math.min(state.car, lineInfo(next.o.line).cars)} · tap for details</span></button>` : ""}
-      ${pending.map(m => `<div class="note nudge"><span>You rode with <b>${esc(m.n)}</b> ${m.real ? esc(m.dayWord) : "this morning"}. How did it go?</span>
+      ${pending.map(m => `<div class="note nudge"><span>How was your ride with <b>${esc(m.n)}</b>${m.real ? " " + esc(m.dayWord) : ""}?</span>
         <button class="btn small-btn" data-feedback="${esc(m.n)}">Rate it</button></div>`).join("")}
-      <div>
-        ${sameTrip(state, state.commute)
-          ? `<p class="label">Your daily commute · ${esc(placeName(state.from))} → ${esc(placeName(state.to))} · ${state.time}</p>`
-          : `<div class="note nudge"><span>Showing a one-off trip: <b>${esc(placeName(state.from))} → ${esc(placeName(state.to))}</b> at ${state.time}</span><button class="btn ghost small-btn" data-commute>My commute</button></div>`}
-        <h2 style="margin-top:8px">Who do you want to meet?</h2>
-        ${state.account && !out.length && !others.length && !incoming.length ? "" : `<p class="muted">${out.length} ${out.length === 1 ? "person is" : "people are"} on your ride. Tap a group to see them.</p>`}
-      </div>
-      ${state.account && !out.length && !others.length && !incoming.length ? realEmpty(`Nobody from ${JC_SHORT} on your train yet`,
+      ${sameTrip(state, state.commute) ? "" : `<div class="note nudge"><span>Showing a one-off trip: <b>${esc(placeName(state.from))} → ${esc(placeName(state.to))}</b> at ${state.time}</span><button class="btn ghost small-btn" data-commute>My commute</button></div>`}
+      ${isEmpty ? realEmpty(`Nobody from ${JC_SHORT} on your train yet`,
         `Carriage only shows ${JC_SHORT} JC1s who ride your line within ${state.window} minutes of you. The more of your OG who join, the more people you'll see here.`,
         shareBtn + (state.window < 15 ? `<button class="btn ghost small-btn" data-widen>Try 15 minutes</button>` : "")) : `
-      ${fold("waved", "Waved at you", "They want to ride with you. \"Not now\" is private: they're never told.", incoming, incoming.map(m => card(m)).join(""),
-          onCommute ? "Nobody new. When someone on your ride waves at you, they show up here." : "Waves come in on your daily commute.")}
-      ${fold("ride", "On your ride", "Tap Wave on anyone you'd like to meet.", rest, cards, empty)}
-      ${fold("later", "A bit earlier or later", `They ride your route outside your ${state.window}-minute window. Wave if you'd leave a bit earlier or later.`, others,
-          others.map(m => card(m, true)).join(""), "Nobody else on your route this morning.")}
-      <div class="note">Shown: only the part of the ride you share. Their full route stays private, and so does yours. Waves last 7 days. When you both wave, plan the ride here or in Chats.</div>`}
+      ${best ? bestCard(best) : ""}
+      <div class="rides-h"><b>On your ride</b>${rest.length ? `<button class="rides-all" data-sec="ride">${state.openSec === "ride" ? "Hide list" : "See all " + rest.length}</button>` : ""}</div>
+      ${!rest.length ? empty : state.openSec === "ride" ? `<div class="list ride-list">${cards}</div>` : `
+      <div class="rail" role="list">${showRail.map(railCard).join("")}${railPeople.length > showRail.length ? `<button class="rail-card more" data-sec="ride"><b>+${railPeople.length - showRail.length}</b><span>more</span></button>` : ""}</div>`}
+      ${row("waved", "Waved at you", incoming, incoming.map(m => card(m)).join(""),
+          onCommute ? "Nobody yet. When someone on your ride waves at you, they show up here." : "Waves come in on your daily commute.",
+          "They want to ride with you. \"Not now\" is private: they're never told.")}
+      ${row("later", "A bit earlier or later", others, others.map(m => card(m, true)).join(""), "Nobody else on your route this morning.",
+          `They ride your route outside your ${state.window}-minute window. Wave if you'd leave a bit earlier or later.`)}
+      <p class="small muted center rides-foot">Only the part of the ride you share is shown. Waves last 7 days.</p>`}
     </main>`;
   },
   5() {
@@ -2450,7 +2560,7 @@ const screens = {
         ${row(ICONS.star, "#d9a441", "Interests", [...state.interests].map(esc).join(", "), 'data-go="2"')}
         ${row(ICONS.met, "#2f6b4f", "Who you want to meet", `Ages ${state.minAge}–${state.maxAge} · within ${state.window} min of your train`, 'data-go="3"')}
       </div>
-      <p class="note">Your daily commute is what Rides use, so you can check them anytime without searching. Use the Map for one-off trips.</p>
+      <p class="note">Rides shows the people on your daily commute. Change your stations or leaving time here anytime.</p>
       ${accountCard()}
       <div class="group">
         ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", `data-toast="Nobody sees your stations or time until you both wave. Only ${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX} can join, and they only meet each other. Ratings stay private."`)}
@@ -2878,7 +2988,7 @@ Object.assign(screens, {
     return `${obHead(24)}
     <main class="fade">
       <h2>Your daily commute</h2>
-      <p class="muted">Your MRT ride to ${JC_SHORT} on school days. You can look at other trips later from the Map.</p>
+      <p class="muted">Your MRT ride to ${JC_SHORT} on school days.</p>
       ${placeButton("from", "You start at", state.commute.from)}
       ${placeButton("to", "You get off at", state.commute.to)}
       <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"></div>
@@ -3625,7 +3735,7 @@ function accountCard() {
 const installed = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installPrompt = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; if (state.step === 0) render(); });
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; if (state.step === 4) render(); });
 const tipHidden = () => { try { return localStorage.getItem("carriage-hide-install") === "1"; } catch (e) { return false; } };
 function installTip() {
   if (!onWebsite || installed || tipHidden() || state.tipClosed) return "";
@@ -3925,11 +4035,11 @@ const ICONS = {
   share: '<path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
 };
 function tabBar() {
-  const on = { 0: "map", 4: "rides", 5: "rides", 6: "rides", 7: "rides", 11: "rides", 9: "rides", 12: "chats", 13: "chats", 8: "met", 10: "me", 1: "me", 2: "me", 3: "me" }[state.step];
+  const on = { 0: "rides", 4: "rides", 5: "rides", 6: "rides", 7: "rides", 11: "rides", 9: "rides", 12: "chats", 13: "chats", 8: "met", 10: "me", 1: "me", 2: "me", 3: "me" }[state.step];
   const badge = { rides: wavedAtMe().length, chats: Object.values(state.unread).reduce((a, n) => a + n, 0) };
   const tab = (key, label, step) => `<button class="tab" data-tab="${step}" aria-current="${on === key ? "page" : "false"}">
     ${on === key ? '<span class="tab-bubble"></span>' : ""}<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}${badge[key] ? `<span class="tab-badge">${badge[key]}</span>` : ""}</button>`;
-  return `<nav class="tabbar" aria-label="Main">${tab("map", "Map", 0)}${tab("rides", "Rides", 4)}${tab("chats", "Chats", 12)}${tab("met", "Met", 8)}${tab("me", "Me", 10)}</nav>`;
+  return `<nav class="tabbar" aria-label="Main">${tab("rides", "Rides", 4)}${tab("chats", "Chats", 12)}${tab("met", "Met", 8)}${tab("me", "Me", 10)}</nav>`;
 }
 let shownStep = null;
 function render() {
@@ -3982,11 +4092,11 @@ app.addEventListener("click", e => {
     // Prototype: jump to the night before or the morning of the ride
     const m = findPerson(state.booked.n), car = Math.min(state.car, lineInfo(m.o.line).cars);
     state.booked.stage = d.stage; state.lineStatus = null; state.plan = null;
-    go(0);
+    go(4);
     if (d.stage === "eve") notify(`Tomorrow: ride with ${state.booked.n}`, `${fmt(m.o.at)} at ${m.o.start}, carriage ${car}. Leave home by ${leaveBy(tripOf(state.booked.n) || state.commute, m.o)}.`);
     else { notify(`Ride with ${state.booked.n} today`, `Meet at ${fmt(m.o.at)}, ${m.o.start}, carriage ${car}. Tap to start walking.`); loadLineStatus(m.o.line); }
   }
-  else if (d.navend !== undefined || d.navdone !== undefined) { const n = state.navi && state.navi.withName; stopNav(); go(n ? 5 : 0); }
+  else if (d.navend !== undefined || d.navdone !== undefined) { const n = state.navi && state.navi.withName; stopNav(); go(n ? 5 : 4); }
   else if (d.navcenter !== undefined) { state.navi.follow = true; updateNavUI(); }
   else if (d.navmsg && state.account) realSend(state.navi.withName, d.navmsg);
   else if (d.navmsg) {
@@ -4079,6 +4189,7 @@ app.addEventListener("click", e => {
   else if (d.mfold) { state.openMet = state.openMet === d.mfold ? null : d.mfold; state.justOpened = d.mfold; render(); }
   else if (d.sec) { state.openSec = state.openSec === d.sec ? null : d.sec; state.justOpened = d.sec; render(); }
   else if (d.showall !== undefined) { state.showAll = true; render(); }
+  else if (d.skipbest) { state.skipBest = [...state.skipBest.filter(n => n !== d.skipbest), d.skipbest]; render(); }
   else if (d.waveback && state.account) { if (!sameTrip(state, state.commute)) rememberTrip(d.waveback); realWave("back", d.waveback); }
   else if (d.notnow && state.account) realWave("notnow", d.notnow);
   else if (d.unwave && state.account) realWave("takeback", d.unwave);

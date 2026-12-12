@@ -8,7 +8,9 @@ People in Singapore spend their train and bus rides scrolling on their phones. M
 
 ## How it works
 
-**Five tabs at the bottom, always one tap away:** Map (navigation), Rides (people on your commute and your waves, with a badge for new ones), Chats (messages, with a badge for unread ones), Met (people you've ridden with) and Me (your commute, interests and who you want to meet).
+**Four tabs at the bottom, always one tap away:** Rides (opens first: people on your commute and your waves, with a badge for new ones), Chats (messages, with a badge for unread ones), Met (people you've ridden with) and Me (your commute and leaving time, interests and who you want to meet).
+
+**Rides is the home screen (13 Dec).** On top, a green card with **your best match today**: the person on your train you have the most in common with (same OG, shared interests, more stops together), with the reasons shown, **Wave** and **Skip** (Skip shows the next best). Below it, **On your ride** is a sideways row of people cards (face, name, where they ride with you from, two interests, Wave), with **See all** for the full list. Then **Waved at you** and **A bit earlier or later** are matching rows (faces, names, a count) that open when tapped. The old Map tab is gone: your route never changes, so its time and stations live in Me. (The map and navigation code is still in the app and is used on ride day, e.g. "Start walking".)
 
 **Rides** opens as three folded groups, each showing how many people and their initials. Tap one to open it (and close the others): **Waved at you** (wave back, or a private "Not now"; after waving back they stay here with "Plan a ride"), **On your ride** (everyone you can wave at; people you've waved at show "Waiting" with "Take back"), and **A bit earlier or later**.
 
@@ -23,7 +25,7 @@ Waves on a **one-off trip** are remembered with that trip: when you both wave, t
 
 Rides and Waves use your saved **daily commute**, so you never have to search a destination to check them. A one-off trip searched on the Map can be shown on Rides too, with a button to switch back to your commute.
 
-**The Map tab works like a maps app.** You pick where you're going (or tap **Home → School**, which says **Home → Work** if you picked Working when signing up), start from **your current location** (GPS) or anywhere else, tap **Now** to leave now, and see your route. For a place that isn't a station or stop, the route includes the walk to and from whichever nearby station or bus stop makes the whole trip fastest (stations up to 1 km away, bus stops up to 500 m). Then you choose:
+**The old Map tab (taken out of the tab bar on 13 Dec; the code is kept) worked like a maps app.** You pick where you're going (or tap **Home → School**, which says **Home → Work** if you picked Working when signing up), start from **your current location** (GPS) or anywhere else, tap **Now** to leave now, and see your route. For a place that isn't a station or stop, the route includes the walk to and from whichever nearby station or bus stop makes the whole trip fastest (stations up to 1 km away, bus stops up to 500 m). Then you choose:
 - **Just navigate**: Carriage's own full-screen navigation (below). "Open in Google Maps instead" hands the trip to Google Maps.
 - **Meet someone on this ride**: Carriage's own feature, described below.
 
