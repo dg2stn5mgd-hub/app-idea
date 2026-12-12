@@ -54,11 +54,17 @@ const assert = require('assert');
   const hb = await (await p.$('#hold-btn')).boundingBox();
   await p.mouse.move(hb.x + 40, hb.y + 40); await p.mouse.down(); await p.waitForTimeout(1900); await p.mouse.up();
   assert.match(await txt('main'), /See you on the train/);
-  await p.click('[data-go="21"]');
+  await p.click('[data-go="29"]');
+  // The OG code from your OGL (the demo can't reach Carriage, so any code that looks right will do)
+  assert.match(await txt('#app'), /1\/8.*Got your OG code\?/s);
+  await p.fill('#ob-ogcode', 'abc'); await p.click('[data-ogcheck]');
+  assert.match(await txt('#og-status'), /8-letter code your OGL gave you/);
+  await p.fill('#ob-ogcode', 'tpva k7fj'); await p.click('[data-ogcheck]');
+  assert.equal(await p.evaluate(() => [state.step, state.profile.ogCode, state.profile.og].join()), '21,TPVAK7FJ,Demo OG');
   await p.fill('#ob-phone', '91234567'); await p.click('[data-obnext="21"]');
   await p.fill('#ob-otp', '123456'); await p.click('[data-obnext="22"]');
   // NYJC JC1s only: the school is set, a 33-year-old is turned away, a 17-year-old gets in
-  assert.match(await txt('.fixed-field'), /Nanyang JC · JC1/);
+  assert.match(await txt('.fixed-field'), /Nanyang JC · Demo OG/);
   await p.fill('#ob-name', 'Issac'); await p.fill('#ob-birthday', '1993-03-14'); await p.dispatchEvent('#ob-birthday', 'change');
   await p.click('[data-obnext="23"]');
   assert.equal(await p.evaluate(() => state.step), 23, 'adults cannot sign up');
@@ -98,6 +104,8 @@ const assert = require('assert');
     const route = req.method() + ' ' + u.pathname, body = req.postData() ? JSON.parse(req.postData()) : null, auth = req.headers().authorization || '';
     fake.sent.push({ route, body, auth });
     if (req.method() === 'OPTIONS') return { status: 204, headers: cors, body: '' };
+    if (route === 'POST /api/code') return body.code === 'TPVAK7FJ' ? say(200, { signupCode: 'TPVAK7FJ', og: 'Cosmo OG 3', school: 'Nanyang JC' })
+      : say(404, { error: "That code doesn't work. Check it with your OGL.", code: 'code_unknown' });
     if (route === 'POST /api/account') {
       if (fake.expireNext) { fake.expireNext = false; return say(401, { error: 'Your Singpass check has run out. Verify with Singpass again.', code: 'ticket' }); }
       fake.account = body; return say(200, { token: 'tok-1', me: meOf(body), created: true });
@@ -144,8 +152,19 @@ const assert = require('assert');
   });
   const startSignup = async () => {
     await sp.goto(site + '/new-user');
-    await sp.evaluate(() => { story.mins = 55; state.profile.phone = '91234567'; state.profile.otp = '123456'; state.interests.add('Gaming'); go(23); });
+    await sp.evaluate(() => { story.mins = 55; Object.assign(state.profile, { ogCode: 'TPVAK7FJ', og: 'Cosmo OG 3' }); state.profile.phone = '91234567'; state.profile.otp = '123456'; state.interests.add('Gaming'); go(23); });
   };
+  // On the real website the OG code is checked by Carriage, and the pretend phone steps are skipped
+  await sp.goto(site + '/new-user');
+  await sp.evaluate(() => go(29));
+  assert.match(await sp.textContent('#app'), /1\/6/);
+  await sp.fill('#ob-ogcode', 'ZZZZ-2222'); await sp.click('[data-ogcheck]');
+  await sp.waitForFunction(() => /doesn't work/.test(document.getElementById('og-status')?.textContent || ''));
+  await sp.fill('#ob-ogcode', 'tpva-k7fj'); await sp.click('[data-ogcheck]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 23);
+  assert.equal(await sp.evaluate(() => state.profile.og), 'Cosmo OG 3');
+  assert.match(await sp.textContent('#app'), /2\/6/);
+  assert.match(await sp.textContent('.fixed-field'), /Nanyang JC · Cosmo OG 3/);
   await startSignup();
   assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
   await sp.click('.sp-btn');
@@ -167,11 +186,11 @@ const assert = require('assert');
   await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 23);
   assert.equal(await sp.evaluate(() => state.profile.verified), null, 'a Singpass check that ran out has to be done again');
   await sp.click('.sp-btn'); await sp.waitForSelector('.sp-done');
-  await sp.evaluate(() => { state.profile.ogCode = 'K7MQ2XPA'; go(27); }); await sp.click('[data-obnext="27"]');
+  await sp.evaluate(() => go(27)); await sp.click('[data-obnext="27"]');
   await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 28);
   const made = fake.sent.find(x => x.route === 'POST /api/account' && fake.account === x.body).body;
   assert.equal(made.ticket, ticket, 'the signed Singpass ticket goes with it');
-  assert.equal(made.code, 'K7MQ2XPA', 'and the OG sign-up code');
+  assert.equal(made.code, 'TPVAK7FJ', 'and the OG sign-up code');
   assert.equal(made.profile.name, 'Wei Ting');
   assert.equal(made.profile.phone, undefined, 'no phone number');
   assert.ok(made.commute.legs.length && made.commute.board && !JSON.stringify(made.commute).includes('Blk 55'), 'stations and times, never the home address');
@@ -183,8 +202,18 @@ const assert = require('assert');
   await sp.waitForFunction(() => typeof state !== 'undefined' && (state.riders || []).length === 2);
   assert.match(await sp.textContent('main'), /1 person is on your ride/);
   const card = await sp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = waveCard(findMatches(state.commute).out[0], ''); return d.textContent.replace(/\s+/g, ' '); });
-  assert.match(card, /Bea · Cosmo OG 3, 17 ?Debate club .*2 stops together · from Marine Terrace · around \d\d:\d\d Music/);
+  assert.match(card, /Bea · Cosmo OG 3, 17 ?(Same OG as you)?Debate club .*2 stops together · from Marine Terrace · around \d\d:\d\d Music/);
   assert.doesNotMatch(card, /undefined|NaN/);
+  assert.match(card, /Same OG as you/, 'Bea is in your OG');
+  assert.ok(fake.sent.some(x => x.route === 'POST /api/account' && x.body.code === 'TPVAK7FJ'), 'the OG code goes with the new account');
+  const solo = await sp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = whoRow({ n: 'Kai', a: 17, og: 'Nexus OG 1', bio: '' }); return d.textContent.replace(/\s+/g, ' ').trim(); });
+  assert.match(solo, /^K Kai, 17 ?Nexus OG 1$/, 'a rider shows their OG');
+  // Nobody on your train yet: every tab says so kindly
+  const empty = await sp.evaluate(() => { const keep = { riders: state.riders, incoming: state.incoming, waves: state.waves };
+    Object.assign(state, { riders: [], incoming: {}, waves: {} });
+    const out = [4, 8, 12].map(n => { const d = document.createElement('div'); d.innerHTML = screens[n](); return d.querySelector('.empty-card h3')?.textContent; });
+    Object.assign(state, keep); return out; });
+  assert.deepEqual(empty, ['Nobody from NYJC on your train yet', 'No rides yet', 'No chats yet']);
   // Waves go through the server: Bea (Cosmo OG 3) already waved at you
   const bea1 = 'Bea · Cosmo OG 3', bea2 = 'Bea · Nexus OG 1';
   const tap = data => sp.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.getElementById('app').appendChild(b); b.click(); b.remove(); }, data);

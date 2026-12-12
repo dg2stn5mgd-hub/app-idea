@@ -507,6 +507,14 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .story-hero h1 { font-size: 44px; line-height: 1.02; letter-spacing: -0.035em; }
 .o-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; width: fit-content; font-size: 13px; font-weight: 600; color: #b5583d; background: rgba(224, 122, 95, .14); padding: 5px 12px 5px 9px; border-radius: 999px; }
 .o-badge svg { width: 14px; height: 14px; fill: currentColor; }
+.og-code { text-transform: uppercase; letter-spacing: 0.25em; }
+.og-ok { color: var(--accent); font-weight: 600; }
+.og-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); margin-top: 1px; }
+.tag.same-og { background: rgba(224, 122, 95, .16); color: #b5583d; font-weight: 600; }
+.empty-card { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 26px 20px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+.empty-card .empty-ico { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.empty-card .empty-ico svg { width: 30px; height: 30px; }
+.empty-card .row-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .fixed-field { display: block; padding: 13px 14px; border-radius: 14px; background: var(--fill); color: var(--text); font-weight: 600; }
 /* Filled in by Singpass, so it can't be changed: grey, like Singpass asks for government-verified fields */
 .field input:disabled { background: var(--fill); box-shadow: none; color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; }
@@ -676,7 +684,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 14:57";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 15:00";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -902,7 +910,7 @@ const state = {
   questions: new Set(["What are you into right now?", "Dream car or dream trip?"]),
   answers: { "What are you into right now?": "Reading about index funds", "Dream car or dream trip?": "Nissan GT-R" },
   fb: null, friends: {}, theySayNo: false, fromMet: false, done: {}, mapWhole: false, showAll: false,
-  profile: { phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
+  profile: { ogCode: "", og: "", phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
   spError: "",
   days: new Set(["Mon","Tue","Wed","Thu","Fri"]), agree: false,
   chatWith: null, draft: "", openSec: null, openMet: null, waveTrip: {},
@@ -2060,11 +2068,22 @@ function routeDiagram(r) {
 const wavedAtMe = () => findMatches(state.commute).out.filter(m => state.incoming[m.p.n] && !state.waves[m.p.n] && !state.declined[m.p.n] && !state.friends[m.p.n]);
 
 // One person on the Waves page: where you'd ride together and what you share
+// Name, age, their OG (real students) with "Same OG as you", and their one line
+const sameOg = p => !!(p.og && state.profile.og && p.og === state.profile.og);
+function whoRow(p) {
+  const ogText = p.og && !p.n.includes(p.og) ? esc(p.og) : "";     // two people with the same name already have it in their name
+  const og = ogText || sameOg(p) ? `<span class="og-line">${ogText}${sameOg(p) ? ` <span class="tag same-og">Same OG as you</span>` : ""}</span>` : "";
+  return `<div class="who"><div class="avatar">${esc(p.n[0])}</div>
+    <div class="meta"><h3>${esc(p.n)}, ${p.a}</h3>${og}${p.bio ? `<p class="small muted">${esc(p.bio)}</p>` : ""}</div></div>`;
+}
+// A real account starts with nobody: say so kindly, and how to change it
+const realEmpty = (title, text, actions = "") => `<div class="empty-card"><div class="empty-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="7" width="24" height="28" rx="7"/><path d="M12 22h24M18 13h12"/><circle cx="18.5" cy="28.5" r="1.6" fill="currentColor"/><circle cx="29.5" cy="28.5" r="1.6" fill="currentColor"/><path d="M17 35l-4 6M31 35l4 6"/></svg></div>
+  <h3>${title}</h3><p class="muted">${text}</p>${actions ? `<div class="row-actions">${actions}</div>` : ""}</div>`;
+const shareBtn = `<button class="btn small-btn" data-shareapp>Share Carriage with your OG</button>`;
 function waveCard(m, actions, note) {
   const { p, o, shared } = m;
   return `<article class="card">
-    <div class="who"><div class="avatar">${esc(p.n[0])}</div>
-      <div class="meta"><h3>${esc(p.n)}, ${p.a}</h3><p class="small muted">${esc(p.bio)}</p></div></div>
+    ${whoRow(p)}
     <span class="small">${[...new Set(o.segs.map(x => x.line))].map(pill).join(" ")} <b>${o.stops} stop${o.stops > 1 ? "s" : ""} together</b> · from ${esc(o.start)} · around ${fmt(o.at)}</span>
     ${shared.length ? `<div class="chips">${shared.map(x => `<span class="tag shared">${x}</span>`).join("")}</div>` : ""}
     ${note ? `<p class="small muted">${note}</p>` : ""}
@@ -2215,8 +2234,7 @@ const screens = {
         ? `<b>Rides your route ${Math.abs(o.later)} min ${o.later > 0 ? "later" : "earlier"}</b> · ${fmt(o.at)} at ${esc(o.start)} · ${o.stops} stop${o.stops > 1 ? "s" : ""} together`
         : `<b>Rides with you for ${o.stops} stop${o.stops > 1 ? "s" : ""}</b> · about ${o.stops * MIN_PER_STOP} min · ${o.diff === 0 ? "same " + vehicle(o.line) : "usually within " + o.diff + " min"}`;
       return `<article class="card">
-        <div class="who"><div class="avatar">${esc(p.n[0])}</div>
-          <div class="meta"><h3>${esc(p.n)}, ${p.a}</h3><p class="small muted">${esc(p.bio)}</p></div></div>
+        ${whoRow(p)}
         <div class="overlap">
           <span class="small">${lines.map(pill).join(" ")} ${when}</span>
           <div class="bar">${segs.map(on => `<span class="${on ? "on" : ""}"></span>`).join("")}</div>
@@ -2262,14 +2280,17 @@ const screens = {
           ? `<p class="label">Your daily commute · ${esc(placeName(state.from))} → ${esc(placeName(state.to))} · ${state.time}</p>`
           : `<div class="note nudge"><span>Showing a one-off trip: <b>${esc(placeName(state.from))} → ${esc(placeName(state.to))}</b> at ${state.time}</span><button class="btn ghost small-btn" data-commute>My commute</button></div>`}
         <h2 style="margin-top:8px">Who do you want to meet?</h2>
-        <p class="muted">${out.length} ${out.length === 1 ? "person is" : "people are"} on your ride. Tap a group to see them.</p>
+        ${state.account && !out.length && !others.length && !incoming.length ? "" : `<p class="muted">${out.length} ${out.length === 1 ? "person is" : "people are"} on your ride. Tap a group to see them.</p>`}
       </div>
+      ${state.account && !out.length && !others.length && !incoming.length ? realEmpty(`Nobody from ${JC_SHORT} on your train yet`,
+        `Carriage only shows ${JC_SHORT} JC1s who ride your line within ${state.window} minutes of you. The more of your OG who join, the more people you'll see here.`,
+        shareBtn + (state.window < 15 ? `<button class="btn ghost small-btn" data-widen>Try 15 minutes</button>` : "")) : `
       ${fold("waved", "Waved at you", "They want to ride with you. \"Not now\" is private: they're never told.", incoming, incoming.map(m => card(m)).join(""),
           onCommute ? "Nobody new. When someone on your ride waves at you, they show up here." : "Waves come in on your daily commute.")}
       ${fold("ride", "On your ride", "Tap Wave on anyone you'd like to meet.", rest, cards, empty)}
       ${fold("later", "A bit earlier or later", `They ride your route outside your ${state.window}-minute window. Wave if you'd leave a bit earlier or later.`, others,
           others.map(m => card(m, true)).join(""), "Nobody else on your route this morning.")}
-      <div class="note">Shown: only the part of the ride you share. Their full route stays private, and so does yours. Waves last 7 days. When you both wave, plan the ride here or in Chats.</div>
+      <div class="note">Shown: only the part of the ride you share. Their full route stays private, and so does yours. Waves last 7 days. When you both wave, plan the ride here or in Chats.</div>`}
     </main>`;
   },
   5() {
@@ -2396,7 +2417,7 @@ const screens = {
     <main class="fade">
       <div class="profile">${avatarOf(state.profile, "huge")}
         <h2>${esc(state.profile.name || "You")}, ${state.age}</h2>
-        <p class="muted">${esc(state.profile.school || JC_NAME)} · JC1</p>
+        <p class="muted">${esc(state.profile.school || JC_NAME)} · JC1${state.profile.og ? " · " + esc(state.profile.og) : ""}</p>
       </div>
       <div class="stats">${stats.map(([n, what]) => `<div><b>${n}</b><span>${what}</span></div>`).join("")}</div>
       <div class="group">
@@ -2428,6 +2449,9 @@ const screens = {
         <p class="label">Waves · your daily commute</p>
         <h2>Who you want to meet, and who wants to meet you</h2>
       </div>
+      ${state.account && !incoming.length && !ready.length && !sent.length ? realEmpty("No waves yet",
+        `When a ${JC_SHORT} JC1 on your train waves at you, or you wave at someone on Rides, they show up here.`,
+        `<button class="btn small-btn" data-tab="4">See who's on your ride</button>`) : ""}
       ${section(`Waved at you <span class="count">${incoming.length}</span>`, "They want to ride with you. Wave back to plan a ride.",
         incoming.map(m => waveCard(m,
           `<button class="btn small-btn" data-waveback="${esc(m.p.n)}">Wave back</button><button class="btn ghost small-btn" data-notnow="${esc(m.p.n)}">Not now</button>`,
@@ -2477,8 +2501,11 @@ const screens = {
       </div>
       ${toRate.map(m => `<div class="note nudge"><span><b>Rate your ride with ${esc(m.n)}</b><br><span class="small">${esc(m.when)}</span></span>
         <button class="btn small-btn" data-feedback="${esc(m.n)}">How did it go?</button></div>`).join("")}
-      ${list.length ? "" : `<p class="note">Nobody yet. After your first ride with someone, they show up here and you can tell us how it went.</p>`}
-      ${fold("friends", "Friends", "You both shared contacts. Chat here or plan another ride.", friends,
+      ${list.length ? "" : state.account ? realEmpty("No rides yet",
+        "After your first ride with someone, they show up here. You can rate the ride privately and choose whether to ride again.",
+        `<button class="btn small-btn" data-tab="4">Find someone on your train</button>`)
+        : `<p class="note">Nobody yet. After your first ride with someone, they show up here and you can tell us how it went.</p>`}
+      ${state.account && !list.length ? "" : `${fold("friends", "Friends", "You both shared contacts. Chat here or plan another ride.", friends,
         friends.map(m => row(m, `Telegram <span class="mono">${esc(m.handle)}</span>${m.next ? ` · Next ride ${esc(m.next)}` : ""}`,
           `${chatBtn(m)}<button class="btn ghost small-btn" data-toast="Ride request sent to ${esc(m.n)}.">Ride again</button>`)).join(""),
         "When you and someone both share contacts after a ride, they show up here.")}
@@ -2487,7 +2514,7 @@ const screens = {
         "When you and someone both want to ride again, they show up here.")}
       ${fold("past", "Past rides", "Everyone else you've ridden with. Only you can see this.", past,
         past.map(m => row(m, `${esc(m.when)} · ${PAST[m.status]}`, "", true)).join(""),
-        "Nothing here yet.")}
+        "Nothing here yet.")}`}
       <div class="note">Only you can see this list. Ratings stay private, and people who said no are never named as the ones who said no.</div>
     </main>`;
   },
@@ -2661,7 +2688,7 @@ Object.assign(screens, {
   63() {
     return `<main class="story s-cheers">
       <div class="s-center"><div class="s-hands" aria-hidden="true"><span>👋</span><span>👋</span></div><h2>See you on the train</h2></div>
-      <div class="story-foot"><button class="btn" data-go="21">Set up my account</button></div></main>`;
+      <div class="story-foot"><button class="btn" data-go="29">Set up my account</button></div></main>`;
   },
 });
 
@@ -2693,13 +2720,18 @@ function mountStory() {
   }
 }
 
-const OB_STEPS = 7;
+// The account steps in order. The phone number and SMS code (21, 22) send nothing yet, so the real website
+// skips them; the demo keeps them. How people sign in without Singpass is still to be decided.
+const obOrder = () => accountsOn() ? [29, 23, 24, 25, 26, 27] : [29, 21, 22, 23, 24, 25, 26, 27];
+const obNext = step => { const o = obOrder(), k = o.indexOf(step); return k < 0 || k === o.length - 1 ? 28 : o[k + 1]; };
+// The top of an account step: Back (to the step before, or the story), "3/6" and Skip
+function obHead(step) { const o = obOrder(), k = o.indexOf(step); return obTop(k > 0 ? o[k - 1] : 63, k + 1, o.length); }
 const avatarOf = (pf, size = "") => pf.photo
   ? `<img class="avatar ${size}" src="${pf.photo}" alt="">`
   : `<div class="avatar ${size}">${pf.name ? esc(pf.name[0].toUpperCase()) : "You"}</div>`;
 const ageFrom = b => { if (!b) return null; const d = new Date(b), t = new Date();
   let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a; };
-function obTop(back, n) {
+function obTop(back, n, OB_STEPS) {
   return `<div class="top">${back === null ? "" : `<button class="back" data-go="${back}">${BACK}</button>`}
     ${n ? `<div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="${OB_STEPS}" aria-valuenow="${n}" aria-label="Step ${n} of ${OB_STEPS}"><span style="width:${n / OB_STEPS * 100}%"></span></div><span class="small muted mono">${n}/${OB_STEPS}</span><button class="back link skip-link" data-obskip>Skip</button>` : ""}</div>`;
 }
@@ -2743,8 +2775,24 @@ Object.assign(screens, {
       <button class="back link center" data-existing>Already have an account? <b>Sign in</b></button>
     </main>`;
   },
+  29() {
+    const pf = state.profile, ok = pf.og && !state.codeError;
+    return `${obHead(29)}
+    <main class="fade">
+      <span class="o-badge"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.7 4.1 4.3.4-3.3 2.8 1 4.2L8 10.8 4.3 13l1-4.2L2 6l4.3-.4z"/></svg>${JC_SHORT} Orientation</span>
+      <h2>Got your OG code?</h2>
+      <p class="muted">Your OGL has a Carriage code for your OG. It keeps Carriage to ${JC_SHORT} JC1s only.</p>
+      <div class="field"><label class="label" for="ob-ogcode">OG code</label>
+        <input type="text" id="ob-ogcode" class="otp og-code" data-keep="pf" data-field="ogCode" value="${esc(showCode(pf.ogCode))}" maxlength="9" placeholder="ABCD-2345"
+          autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="og-status"></div>
+      <p id="og-status" class="small ${state.codeError ? "sp-err" : ok ? "og-ok" : "muted"}" role="${state.codeError ? "alert" : "status"}">${state.codeError ? esc(state.codeError)
+        : ok ? `✓ ${esc(pf.og)} · ${esc(pf.school || JC_NAME)}` : "No code yet? Ask your OGL at your next OG session."}</p>
+      <div class="spacer"></div>
+      <button class="btn" data-ogcheck ${state.codeChecking ? "disabled" : ""}>${state.codeChecking ? "Checking…" : ok ? "Next" : "Check code"}</button>
+    </main>`;
+  },
   21() {
-    return `${obTop(63, 1)}
+    return `${obHead(21)}
     <main class="fade">
       <h2>What's your mobile number?</h2>
       <div class="field"><label class="label" for="ob-phone">Mobile number</label>
@@ -2757,7 +2805,7 @@ Object.assign(screens, {
     </main>`;
   },
   22() {
-    return `${obTop(21, 2)}
+    return `${obHead(22)}
     <main class="fade">
       <h2>Enter the code</h2>
       <p class="muted">We sent a 6-digit code to +65 ${esc(state.profile.phone)}.</p>
@@ -2770,7 +2818,7 @@ Object.assign(screens, {
   23() {
     const pf = state.profile, a = ageFrom(pf.birthday);
     const opts = (list, sel) => [`<option value="">Choose…</option>`].concat(list.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`)).join("");
-    return `${obTop(22, 3)}
+    return `${obHead(23)}
     <main class="fade">
       <h2>About you</h2>
       ${singpassBlock(pf)}
@@ -2786,7 +2834,7 @@ Object.assign(screens, {
         <span class="small muted">${pf.verified ? "From Singpass. " : ""}${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
       </div>
       <div class="row">
-        <div class="field"><span class="label">School</span><span class="fixed-field">${esc(JC_NAME)} · JC1</span></div>
+        <div class="field"><span class="label">School</span><span class="fixed-field">${esc(JC_NAME)} · ${pf.og ? esc(pf.og) : "JC1"}</span></div>
         <div class="field"><label class="label" for="ob-gender">Gender</label><select id="ob-gender">${opts(["Woman","Man","Prefer not to say"], pf.gender)}</select></div>
       </div>
       ${pfInput("bio", "One line about you (optional)", 'placeholder="e.g. Will talk F1 all day" maxlength="60"')}
@@ -2796,7 +2844,7 @@ Object.assign(screens, {
   },
   24() {
     const r = myRoute(state.commute);
-    return `${obTop(23, 4)}
+    return `${obHead(24)}
     <main class="fade">
       <h2>Your daily commute</h2>
       <p class="muted">Your MRT ride to ${JC_SHORT} on school days. You can look at other trips later from the Map.</p>
@@ -2814,7 +2862,7 @@ Object.assign(screens, {
   },
   25() {
     const n = state.interests.size;
-    return `${obTop(24, 5)}
+    return `${obHead(25)}
     <main class="fade">
       <h2>What do you like talking about?</h2>
       <p class="muted">Pick at least 3. People who share these show up first.</p>
@@ -2826,7 +2874,7 @@ Object.assign(screens, {
   26() {
     const lo = JC_MIN, hi = JC_MAX;
     const ages = sel => { let o = ""; for (let a = lo; a <= hi; a++) o += `<option ${a === sel ? "selected" : ""}>${a}</option>`; return o; };
-    return `${obTop(25, 6)}
+    return `${obHead(26)}
     <main class="fade">
       <h2>Who do you want to meet?</h2>
       <div class="row">
@@ -2843,7 +2891,7 @@ Object.assign(screens, {
   },
   27() {
     const rule = (title, text) => `<li><b>${title}</b><span class="small muted">${text}</span></li>`;
-    return `${obTop(26, 7)}
+    return `${obHead(27)}
     <main class="fade">
       <h2>Ride safe</h2>
       <p class="muted">A few rules everyone on Carriage agrees to.</p>
@@ -2966,6 +3014,25 @@ async function api(method, path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong. Try again in a moment."), { code: data.code, status: res.status });
   return data;
+}
+// OG sign-up codes: 8 letters and numbers (none of 0, O, 1, I, L), shown as ABCD-2345
+const CODE_SHAPE = /^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{8}$/;
+const tidyCode = s => String(s || "").toUpperCase().replace(/[\s-]/g, "");
+const showCode = s => { const c = tidyCode(s); return c.length > 4 ? c.slice(0, 4) + "-" + c.slice(4) : c; };
+async function checkOgCode() {
+  const pf = state.profile, code = tidyCode(pf.ogCode);
+  if (pf.og && !state.codeError) { go(obNext(29)); return; }        // already checked
+  if (!CODE_SHAPE.test(code)) { state.codeError = "Type the 8-letter code your OGL gave you. It looks like ABCD-2345."; render(); return; }
+  if (!accountsOn()) {    // the demo can't reach Carriage: any code that looks right will do
+    Object.assign(pf, { ogCode: code, og: "Demo OG", school: JC_NAME }); state.codeError = "";
+    toast("Demo: codes are checked on the real website."); go(obNext(29)); return;
+  }
+  state.codeChecking = true; state.codeError = ""; render();
+  try {
+    const out = await api("POST", "/api/code", { code });
+    Object.assign(pf, { ogCode: out.signupCode || code, og: out.og, school: out.school || JC_NAME });
+    state.codeChecking = false; haptic("success"); go(obNext(29));
+  } catch (e) { state.codeChecking = false; state.codeError = e.message; render(); }
 }
 // What the server keeps: no phone number, no home address, no photo
 function accountBody() {
@@ -3548,12 +3615,15 @@ Object.assign(screens, {
     return `${header(null)}
     <main class="fade">
       <div><p class="label">Chats</p><h2>Messages</h2></div>
+      ${state.account && !soon.length && !notYet.length && !before.length ? realEmpty("No chats yet",
+        "There's no chatting with strangers on Carriage. When you and someone both wave, you plan a ride here first, and you can chat freely once you've met.",
+        `<button class="btn small-btn" data-tab="4">See who's on your ride</button>`) : `
       ${section("About to meet", "Quick messages for ride day, like running late.", soon.map(x => row(x, "Quick message")),
         "When you plan a ride with someone, they show up here so you can tell them if you're running late.")}
       ${section("Haven't met yet", "You both waved. Plan a ride first: the warm-up questions do the talking.", notYet.map(x => row(x, "Plan a ride")),
         "Nobody waiting. When you and someone both wave, they show up here.")}
       ${section("Met before", "Friends and people you're riding with again. Chat about anything.", before.map(x => row(x, "Say hi")),
-        "After a ride, if you both want to stay in touch, you can chat here.")}
+        "After a ride, if you both want to stay in touch, you can chat here.")}`}
     </main>`;
   },
   13() {
@@ -3691,12 +3761,13 @@ app.addEventListener("click", e => {
     setTimeout(() => { state.waves[n] = "mutual"; if (state.step === 4 || state.step === 9) render(); toast(n + " waved back"); }, 1400);
   }
   else if (d.singpass !== undefined) { haptic(); startSingpass(); }
+  else if (d.ogcheck !== undefined) checkOgCode();
   else if (d.obnext) {
     const step = Number(d.obnext), problem = obCheck(step);
     if (problem) { toast(problem); return; }
     if (step === 23) { state.age = ageFrom(state.profile.birthday); state.minAge = JC_MIN; state.maxAge = JC_MAX; }
     if (step === 27 && accountsOn() && state.profile.verified && state.profile.verified.ticket) { createAccount(); return; }
-    go(step === 27 ? 28 : step + 1);
+    go(obNext(step));
   }
   else if (d.obskip !== undefined) {
     // Prototype: fill in sample details for anything left empty and go to the end of sign-up
@@ -3804,7 +3875,7 @@ app.addEventListener("click", e => {
   }
   else if (d.late !== undefined) { toast(state.planFor + " knows you're running late. They'll save you a spot."); }
   else if (d.shareapp !== undefined) {
-    const msg = { title: "Carriage", text: "Meet people on your daily train or bus ride.", url: "https://carriage-eob.pages.dev/new-user" };
+    const msg = { title: "Carriage", text: `Meet ${JC_SHORT} JC1s who take your train. Get your OG code from your OGL.`, url: "https://carriage-eob.pages.dev/new-user" };
     if (navigator.share) navigator.share(msg).catch(() => {});
     else { try { navigator.clipboard.writeText(msg.url); toast("Link copied: " + msg.url); } catch (e) { toast(msg.url); } }
   }
@@ -3826,6 +3897,12 @@ app.addEventListener("input", e => {
   if (k === "pf") {
     state.profile[t.dataset.field] = t.dataset.field === "phone" || t.dataset.field === "otp" ? t.value.replace(/[^\d\s]/g, "") : t.value;
     if (t.value !== state.profile[t.dataset.field]) t.value = state.profile[t.dataset.field];
+    if (t.dataset.field === "ogCode" && (state.profile.og || state.codeError)) {
+      state.profile.og = ""; state.codeError = "";
+      const s = document.getElementById("og-status"), b = document.querySelector("[data-ogcheck]");
+      if (s) { s.className = "small muted"; s.setAttribute("role", "status"); s.textContent = "No code yet? Ask your OGL at your next OG session."; }
+      if (b) b.textContent = "Check code";
+    }
   }
 });
 
