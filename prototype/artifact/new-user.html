@@ -457,6 +457,8 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .sp-err { color: #b4472c; font-weight: 600; }
 .sp-done { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
 .sp-done div { display: flex; flex-direction: column; gap: 2px; }
+.account-card .row { gap: 8px; margin-top: 6px; }
+.danger-text { color: var(--danger) !important; }
 .sp-tick { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
 .who { display: flex; align-items: center; gap: 12px; }
 .avatar {
@@ -667,7 +669,7 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 const START_AS = "new";
 // Carriage is for JC students only: everyone is 16–18, and only meets other JC students
 const JC_MIN = 16, JC_MAX = 18;
-const BUILD = "9 Dec, 16:50";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 09:29";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2388,6 +2390,7 @@ const screens = {
         ${row(ICONS.met, "#2f6b4f", "Who you want to meet", `Ages ${state.minAge}–${state.maxAge} · within ${state.window} min of your train`, 'data-go="3"')}
       </div>
       <p class="note">Your daily commute is what Rides use, so you can check them anytime without searching. Use the Map for one-off trips.</p>
+      ${accountCard()}
       <div class="group">
         ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", 'data-toast="Nobody sees your stations or time until you both wave. Only JC students aged 16 to 18 can join, and they only meet each other. Ratings stay private."')}
         ${row(ICONS.share, "#e07a5f", "Tell a friend about Carriage", "", 'data-shareapp')}
@@ -2843,7 +2846,7 @@ Object.assign(screens, {
       <label class="agree"><input type="checkbox" id="ob-agree" ${state.agree ? "checked" : ""}> I agree to the Carriage community rules</label>
       <p class="small muted">By creating an account, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       <div class="spacer"></div>
-      <button class="btn" data-obnext="27" ${state.agree ? "" : "disabled"}>Create my account</button>
+      <button class="btn" data-obnext="27" ${state.agree && !state.saving ? "" : "disabled"}>${state.saving ? "Saving your account…" : "Create my account"}</button>
     </main>`;
   },
   28() {
@@ -2851,7 +2854,8 @@ Object.assign(screens, {
     return `<div class="top-gap"></div>
     <main class="fade">
       <div class="done-hero">${avatarOf(pf, "big")}<h1>Welcome, ${esc(pf.name)}!</h1>
-        <p class="muted">Your account is ready.</p></div>
+        <p class="muted">Your account is ready.</p>
+        ${state.account ? `<p class="small muted">Saved to Carriage. On another phone, tap Sign in and use Singpass.</p>` : ""}</div>
       <div class="card">
         <span class="label">Your daily commute</span>
         <span>${esc(placeName(state.commute.from))} → ${esc(placeName(state.commute.to))} · ${state.commute.time} · ${[...state.days].join(", ")}</span>
@@ -2880,21 +2884,26 @@ const SIGNUP_PARTS = ["profile", "commute", "days", "interests", "agree", "windo
 const keepSets = (k, v) => v instanceof Set ? { __set: [...v] } : v;
 const backSets = (k, v) => v && typeof v === "object" && Array.isArray(v.__set) ? new Set(v.__set) : v;
 // Going to Singpass reloads the page, so keep the sign-up answers so far for when they come back
-function startSingpass() {
+function startSingpass(mode = "signup") {
   const parts = Object.fromEntries(SIGNUP_PARTS.map(k => [k, state[k]]));
-  try { sessionStorage.setItem(SIGNUP_SAVE, JSON.stringify({ state: parts, story, at: Date.now() }, keepSets)); } catch (e) {}
+  try { sessionStorage.setItem(SIGNUP_SAVE, JSON.stringify({ mode, state: parts, story, at: Date.now() }, keepSets)); } catch (e) {}
   location.href = LIVE_API + "/auth/start?return=" + encodeURIComponent(location.origin + location.pathname);
 }
 function backFromSingpass() {
   const h = location.hash.slice(1);
   if (!/^singpass(-error)?=/.test(h)) return false;
   history.replaceState(null, "", location.pathname + location.search);    // don't leave the ticket in the address bar
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(SIGNUP_SAVE) || "null", backSets);
-    sessionStorage.removeItem(SIGNUP_SAVE);
-    if (saved && Date.now() - saved.at < 3600e3) { Object.assign(state, saved.state); Object.assign(story, saved.story); }
-  } catch (e) {}
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(SIGNUP_SAVE) || "null", backSets); sessionStorage.removeItem(SIGNUP_SAVE); } catch (e) {}
   const q = new URLSearchParams(h);
+  if (saved && saved.mode === "signin") {
+    state.step = 20;
+    if (q.has("singpass")) signInWith(q.get("singpass"));
+    else later(() => toast({ age: `Singpass shows you're not ${JC_MIN} to ${JC_MAX}.`, cancelled: "You cancelled the Singpass sign-in." }[q.get("singpass-error")]
+      || "Signing in with Singpass didn't work. Please try again."));
+    return true;
+  }
+  if (saved && Date.now() - saved.at < 3600e3) { Object.assign(state, saved.state); Object.assign(story, saved.story); }
   state.step = 23;
   if (q.has("singpass")) {
     try {
@@ -2924,6 +2933,121 @@ function singpassBlock(pf) {
     ${SINGPASS_TESTING ? `<p class="small muted">Singpass is in testing: only Singpass test accounts work for now.</p>` : ""}
   </div>`;
 }
+// ---------- Your Carriage account (on the real website, after Verify with Singpass) ----------
+// The account lives in Carriage's database (see server/accounts.js). This phone keeps a sign-in token, and your
+// exact commute (with your home address), which never goes to the server: it only gets the stations and times.
+const ACCOUNT_SAVE = "carriage-account", COMMUTE_SAVE = "carriage-commute";
+const later = f => setTimeout(f, 0);
+const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const accountsOn = () => onWebsite && !!LIVE_API;
+async function api(method, path, body) {
+  const token = stored(ACCOUNT_SAVE), headers = {};
+  if (body) headers["content-type"] = "application/json";
+  if (token) headers.authorization = "Bearer " + token;
+  let res;
+  try { res = await fetch(LIVE_API + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw Object.assign(new Error("Couldn't reach Carriage. Check your internet and try again."), { code: "offline" }); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong. Try again in a moment."), { code: data.code, status: res.status });
+  return data;
+}
+// What the server keeps: no phone number, no home address, no photo
+function accountBody() {
+  const pf = state.profile, r = myRoute(state.commute), first = r && r.legs[0], last = r && r.legs[r.legs.length - 1];
+  return {
+    profile: { name: pf.name.trim(), gender: pf.gender, school: pf.school, schoolType: pf.schoolType, bio: pf.bio },
+    interests: [...state.interests],
+    prefs: { minAge: state.minAge, maxAge: state.maxAge, window: state.window },
+    commute: r ? { time: state.commute.time, via: state.commute.via || "mrt", days: [...state.days],
+      board: nameOf(first.line, first.idx[0]), alight: nameOf(last.line, last.idx[last.idx.length - 1]),
+      legs: r.legs.map(l => ({ line: l.line, idx: l.idx, times: l.times })) } : undefined,
+  };
+}
+const keepCommute = () => store(COMMUTE_SAVE, JSON.stringify({ from: state.commute.from, to: state.commute.to, time: state.commute.time, via: state.commute.via }));
+let synced = "", syncTimer = null;
+async function createAccount() {
+  if (state.saving) return;
+  state.saving = true; render();
+  try {
+    const out = await api("POST", "/api/account", { ticket: state.profile.verified.ticket, ...accountBody() });
+    store(ACCOUNT_SAVE, out.token); keepCommute();
+    state.account = out.me; synced = JSON.stringify(accountBody());
+    state.saving = false; go(28);
+  } catch (e) {
+    state.saving = false;
+    if (e.code === "ticket") { state.profile.verified = null; state.profile.birthday = ""; go(23); toast("Your Singpass check ran out. Please verify again."); }
+    else { render(); toast(e.message); }
+  }
+}
+async function signInWith(ticket) {
+  later(() => toast("Signing you in…"));
+  try {
+    const out = await api("POST", "/api/signin", { ticket });
+    store(ACCOUNT_SAVE, out.token);
+    useAccount(out.me);
+    toast(`Welcome back, ${out.me.firstName}!`);
+  } catch (e) { toast(e.message); }
+}
+async function loadAccount() {
+  try { useAccount((await api("GET", "/api/me")).me); }
+  catch (e) { if (e.status === 401) store(ACCOUNT_SAVE, null); }     // signed out (or deleted) elsewhere
+}
+// Put a saved account into the app
+function useAccount(me) {
+  const pf = state.profile, p = me.profile || {}, prefs = me.prefs || {};
+  state.account = me;
+  Object.assign(pf, { name: me.firstName, birthday: me.dob, gender: p.gender || "", school: p.school || "", schoolType: p.schoolType || "", bio: p.bio || "",
+    verified: { name: me.verified.name, dob: me.dob, age: me.age, test: me.verified.test } });
+  Object.assign(state, { age: me.age, minAge: prefs.minAge || JC_MIN, maxAge: prefs.maxAge || JC_MAX, window: prefs.window || 10 });
+  if (me.interests && me.interests.length) state.interests = new Set(me.interests);
+  let local = null;
+  try { local = JSON.parse(stored(COMMUTE_SAVE) || "null"); } catch (e) {}
+  const c = me.commute;
+  const trip = local && local.from && local.to ? local
+    : c && STATIONS[c.board] && STATIONS[c.alight] ? { from: c.board, to: c.alight, time: c.time, via: c.via } : null;    // a new phone: start from the stations
+  if (trip) { state.commute = { from: trip.from, to: trip.to, time: trip.time || "07:40", via: trip.via || "mrt" }; Object.assign(state, state.commute); state.nav = { ...state.commute }; }
+  if (c && c.days && c.days.length) state.days = new Set(c.days);
+  synced = JSON.stringify(accountBody());
+  if (state.step >= 20) { state.isNew = false; seedDemoHistory(); go(4); }
+  else render();
+}
+// Changes you make in the app (interests, commute, who to meet) are saved to your account a moment later
+function syncAccount() {
+  if (!state.account || !accountsOn() || state.step >= 20) return;
+  const body = accountBody(), now = JSON.stringify(body);
+  if (now === synced || !body.profile.name) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try { const out = await api("PUT", "/api/me", body); synced = now; state.account = out.me; keepCommute(); }
+    catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); toast("You've been signed out. Sign in again with Singpass."); } }
+  }, 1500);
+}
+async function signOut() {
+  try { await api("POST", "/api/signout"); } catch (e) {}
+  store(ACCOUNT_SAVE, null); store(COMMUTE_SAVE, null);
+  location.replace(location.origin + "/new-user");
+}
+async function deleteAccount() {
+  if (!confirm("Delete your Carriage account? Your profile, commute and interests are removed from Carriage for good.")) return;
+  try {
+    await api("DELETE", "/api/me");
+    store(ACCOUNT_SAVE, null); store(COMMUTE_SAVE, null);
+    alert("Your account is deleted.");
+    location.replace(location.origin + "/new-user");
+  } catch (e) { toast(e.message); }
+}
+function accountCard() {
+  const a = state.account;
+  if (!a) return "";
+  return `<div class="card account-card">
+    <span class="label">Your account</span>
+    <span><b>Verified with Singpass${a.verified.test ? " (test account)" : ""}</b></span>
+    <span class="small muted">${esc(a.verified.name)}, ${esc(String(a.age))}. Other students only see your first name and age.</span>
+    <div class="row"><button class="btn ghost small-btn" data-signout>Sign out</button><button class="btn ghost small-btn danger-text" data-deleteacct>Delete my account</button></div>
+  </div>`;
+}
+
 const installed = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installPrompt = null;
@@ -3203,6 +3327,7 @@ function render() {
   if (state.pick) document.getElementById("pickq").focus();
   if (state.step >= 50 && state.step <= 63) mountStory();
   state.dir = null;
+  syncAccount();
 }
 
 function toast(msg) {
@@ -3261,6 +3386,7 @@ app.addEventListener("click", e => {
     const step = Number(d.obnext), problem = obCheck(step);
     if (problem) { toast(problem); return; }
     if (step === 23) { state.age = ageFrom(state.profile.birthday); state.minAge = JC_MIN; state.maxAge = JC_MAX; }
+    if (step === 27 && accountsOn() && state.profile.verified && state.profile.verified.ticket) { createAccount(); return; }
     go(step === 27 ? 28 : step + 1);
   }
   else if (d.obskip !== undefined) {
@@ -3284,7 +3410,9 @@ app.addEventListener("click", e => {
   else if (d.sback !== undefined) { haptic(); state.dir = "back"; go(Number(d.sback)); }
   else if (d.spick) { story[d.spick] = d.val; haptic(); render(); }
   else if (d.sgoal) { story.goals.has(d.sgoal) ? story.goals.delete(d.sgoal) : story.goals.add(d.sgoal); haptic(); render(); }
-  else if (d.existing !== undefined) { toast("Demo: open the current-user link to see an existing account."); }
+  else if (d.existing !== undefined) { if (accountsOn()) { haptic(); startSingpass("signin"); } else toast("Demo: open the current-user link to see an existing account."); }
+  else if (d.signout !== undefined) signOut();
+  else if (d.deleteacct !== undefined) deleteAccount();
   else if (d.pick) { state.pick = { target: d.pick, q: "" }; render(); }
   else if (d.pickclose !== undefined) { state.pick = null; render(); }
   else if (d.place) setPlace(state.pick.target, d.place);
@@ -3427,6 +3555,7 @@ if (!state.isNew && TAB_LINKS[location.hash.slice(1)] !== undefined) state.step 
 if (state.isNew) {
   Object.assign(state, { step: 20, interests: new Set(), waves: {}, incoming: {}, sentWhen: {}, friends: {}, chats: {}, unread: {} });
 }
-if (state.isNew) backFromSingpass();
+const cameBack = state.isNew && backFromSingpass();
 render();
+if (accountsOn() && stored(ACCOUNT_SAVE) && !cameBack) loadAccount();
 </script>

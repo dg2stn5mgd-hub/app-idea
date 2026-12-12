@@ -81,8 +81,33 @@ const assert = require('assert');
     try { r.fulfill({ body: require('fs').readFileSync(require('path').join(__dirname, file)), contentType: file.endsWith('.html') ? 'text/html' : undefined }); }
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
+  // A pretend accounts server (the real one is server/accounts.js)
+  const fake = { account: null, sent: [], expireNext: false };
+  const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
+  const meOf = a => ({ id: 'id-1', firstName: a.profile.name, age: 17, dob: dob17, verified: { name: 'WEI TING LEE', by: 'singpass-staging', test: true },
+    profile: a.profile, interests: a.interests, prefs: a.prefs, commute: a.commute ? { time: a.commute.time, days: a.commute.days, board: a.commute.board, alight: a.commute.alight, legs: a.commute.legs } : null });
+  function accounts(req, u) {
+    const say = (status, body) => ({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    const route = req.method() + ' ' + u.pathname, body = req.postData() ? JSON.parse(req.postData()) : null, auth = req.headers().authorization || '';
+    fake.sent.push({ route, body, auth });
+    if (req.method() === 'OPTIONS') return { status: 204, headers: cors, body: '' };
+    if (route === 'POST /api/account') {
+      if (fake.expireNext) { fake.expireNext = false; return say(401, { error: 'Your Singpass check has run out. Verify with Singpass again.', code: 'ticket' }); }
+      fake.account = body; return say(200, { token: 'tok-1', me: meOf(body), created: true });
+    }
+    if (route === 'POST /api/signin') return fake.account ? say(200, { token: 'tok-2', me: meOf(fake.account) })
+      : say(404, { error: "There's no Carriage account for this Singpass yet. Tap Get started to make one.", code: 'no_account' });
+    const signedIn = fake.account && /^Bearer tok-/.test(auth);
+    if (!signedIn) return say(401, { error: "You're signed out.", code: 'signed_out' });
+    if (route === 'GET /api/me') return say(200, { me: meOf(fake.account) });
+    if (route === 'PUT /api/me') { Object.assign(fake.account, body); return say(200, { me: meOf(fake.account) }); }
+    if (route === 'POST /api/signout') return say(200, { signedOut: true });
+    if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
+    return say(404, {});
+  }
   await ctx.route(live + '/**', r => {
     const u = new URL(r.request().url());
+    if (u.pathname.startsWith('/api/')) return r.fulfill(accounts(r.request(), u));
     if (u.pathname !== '/auth/start') return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     // (Playwright can't fake a cross-site redirect, so the pretend helper bounces back with a tiny page instead)
     r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(u.searchParams.get('return') + '#' + answer)})</script>` });
@@ -102,6 +127,55 @@ const assert = require('assert');
   assert.equal(await sp.inputValue('#ob-birthday'), dob17);
   await sp.fill('#ob-name', 'Wei Ting'); await sp.selectOption('#ob-jc', 'Nanyang JC'); await sp.click('[data-obnext="23"]');
   assert.equal(await sp.evaluate(() => state.step), 24, 'a verified 17-year-old carries on');
+  // Creating the account saves it to Carriage's database
+  const ticket = answer.slice('singpass='.length);
+  await sp.click('[data-obnext="24"]');
+  for (const x of ['Music', 'Anime']) await sp.click(`[data-interest="${x}"]`);
+  await sp.click('[data-obnext="25"]'); await sp.click('[data-obnext="26"]'); await sp.check('#ob-agree');
+  fake.expireNext = true;
+  await sp.click('[data-obnext="27"]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 23);
+  assert.equal(await sp.evaluate(() => state.profile.verified), null, 'a Singpass check that ran out has to be done again');
+  await sp.click('.sp-btn'); await sp.waitForSelector('.sp-done');
+  await sp.evaluate(() => go(27)); await sp.click('[data-obnext="27"]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 28);
+  const made = fake.sent.find(x => x.route === 'POST /api/account' && fake.account === x.body).body;
+  assert.equal(made.ticket, ticket, 'the signed Singpass ticket goes with it');
+  assert.equal(made.profile.name, 'Wei Ting');
+  assert.equal(made.profile.phone, undefined, 'no phone number');
+  assert.ok(made.commute.legs.length && made.commute.board && !JSON.stringify(made.commute).includes('Blk 55'), 'stations and times, never the home address');
+  assert.deepEqual(made.interests.sort(), ['Anime', 'Gaming', 'Music']);
+  assert.match(await sp.textContent('main'), /Saved to Carriage/);
+  assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-1');
+  await sp.click('[data-finish]');
+  await sp.click('[data-tab="10"]');
+  assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*WEI TING LEE, 17/s);
+  // Changes are saved a moment later
+  await sp.evaluate(() => { state.interests.add('Cars'); render(); });
+  await sp.waitForTimeout(1900);
+  const put = fake.sent.filter(x => x.route === 'PUT /api/me').pop();
+  assert.ok(put && put.body.interests.includes('Cars') && put.auth === 'Bearer tok-1', 'the change was saved, signed in');
+  // Opening the app again brings the account back, with the home address kept on this phone
+  await sp.goto(site + '/new-user');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 4);
+  assert.deepEqual(await sp.evaluate(() => [state.profile.name, state.interests.has('Cars'), state.commute.from.includes('Blk 55')]), ['Wei Ting', true, true]);
+  // Signing out, then back in with Singpass
+  await sp.click('[data-tab="10"]'); await sp.click('[data-signout]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 20 && !localStorage.getItem('carriage-account'));
+  await sp.click('[data-existing]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 4);
+  assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-2');
+  assert.match(await sp.textContent('#toast'), /Welcome back, Wei Ting/);
+  assert.ok(fake.sent.some(x => x.route === 'POST /api/signin' && x.body.ticket === ticket));
+  // Deleting the account
+  sp.on('dialog', d => d.accept());
+  await sp.click('[data-tab="10"]'); await sp.click('[data-deleteacct]');
+  await sp.waitForFunction(() => typeof state !== 'undefined' && state.step === 20 && !localStorage.getItem('carriage-account') && !localStorage.getItem('carriage-commute'));
+  assert.equal(fake.account, null, 'the account is gone from the server');
+  // Signing in without an account says so
+  await sp.click('[data-existing]');
+  await sp.waitForFunction(() => /no Carriage account/.test(document.getElementById('toast')?.textContent || ''));
+  assert.equal(await sp.evaluate(() => state.step), 20);
   // Too old for Carriage: turned away, and typing another birthday doesn't get round it
   answer = 'singpass-error=age';
   await startSignup();

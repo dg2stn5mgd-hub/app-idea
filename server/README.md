@@ -94,6 +94,21 @@ Testing in staging uses Singpass's Myinfo test people (docs: Testing → Myinfo 
 
 Each Myinfo sign-in is charged (Myinfo Standard tier). Prices are on the Singpass Developer Portal's Billing page.
 
+## Accounts (the database)
+
+Accounts live in a Cloudflare D1 database named **carriage** (made 12 Dec 2026, ID `93c70a41-2ec8-4a8f-aaad-04e62141be75`, Asia-Pacific), connected to carriage-live as **DB**. The tables are in `schema.sql` (safe to run again). The code is `accounts.js`.
+
+- An account can only be made right after Verify with Singpass: the app sends the signed ticket from `/auth/callback`, so the name and date of birth come from Singpass, not from the phone. Only 16 to 18-year-olds get in (checked again on the server).
+- The phone gets a random sign-in token (it lasts 180 days from last use). The database keeps only a SHA-256 hash of it.
+- Kept: Singpass's id for the person (not the NRIC), their name and date of birth, the first name they chose, gender, JC, bio, interests, who they want to meet, and the commute as **stations and times only**.
+- Not kept: NRIC, phone number, home address (it stays on the phone), photos.
+- Signing in on another phone: tap **Sign in** on the welcome screen and do Singpass again.
+- **Delete my account** (Me tab) removes the person and all their sign-ins straight away.
+- `/check` shows `"database": "working: N accounts"`.
+- Tests: `node server/test.mjs` runs `test-accounts.mjs` against a stand-in database (`d1-local.mjs`, Node's built-in SQLite).
+
+Adding a binding (like the database) needs a full upload with `keep_bindings: ["plain_text", "secret_text"]` in the metadata, so the secrets stay. Code-only updates go to `/content` and keep everything.
+
 ## Optional: only let your app use the server
 
 Once the app has its own website, add another variable called `ALLOWED_ORIGIN` with that site's address (for example `https://carriage.example.com`). Then only your app can use the server.
@@ -110,6 +125,8 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/.well-known/jwks.json` | Carriage's public keys for Singpass sign-in (never the private parts) |
 | `/auth/start?return=…` | Starts Verify with Singpass and sends the person to Singpass |
 | `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
+| `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
+| `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
 
 Each bus has: the arrival time, minutes away, whether it's **tracked by GPS** or just from the timetable, how full it is (seats available, standing available, limited standing), and whether it's single-deck, double-deck or bendy.

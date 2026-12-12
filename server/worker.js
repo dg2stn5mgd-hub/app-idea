@@ -13,8 +13,10 @@
 //   GET /.well-known/jwks.json             Carriage's public keys, for signing in with Singpass
 //   GET /auth/start?return=<Carriage page>  verify a student with Singpass (name and date of birth): see singpass.js
 //   GET /auth/callback                     where Singpass sends people back after they sign in
+//   /api/...                               accounts in the database: see accounts.js
 
 import { authStart, authCallback, signInStatus } from "./singpass.js";
+import { handleApi, databaseStatus } from "./accounts.js";
 
 const DATAMALL = "https://datamall2.mytransport.sg/ltaodataservice";
 const ONEMAP_SEARCH = "https://www.onemap.gov.sg/api/common/elastic/search";
@@ -30,6 +32,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return reply(null, 204, env);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url, reply);
     if (request.method !== "GET") return reply({ error: "Use GET." }, 405, env);
     if (url.pathname === "/check") return await check(env);
     if (url.pathname === "/.well-known/jwks.json") return jwks(env);
@@ -208,6 +211,7 @@ async function check(env) {
     placeSearch: places,
     walkingDirections: walking,
     singpass: await signInStatus(env),
+    database: await databaseStatus(env),
     signInKeys: authKeys(env).length === 2 ? "ready: both keys saved"
       : `missing: add ${[env.AUTH_SIG_KEY && publicKey(env.AUTH_SIG_KEY) ? "" : "AUTH_SIG_KEY", env.AUTH_ENC_KEY && publicKey(env.AUTH_ENC_KEY) ? "" : "AUTH_ENC_KEY"].filter(Boolean).join(" and ")} as secrets (from the key maker page)`,
     notes,
@@ -287,7 +291,9 @@ function reply(body, status, env) {
       "content-type": "application/json; charset=utf-8",
       // Only the app's own site may call this server. Set ALLOWED_ORIGIN, e.g. https://carriage.example.com
       "access-control-allow-origin": (env && env.ALLOWED_ORIGIN) || "*",
-      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "access-control-allow-headers": "authorization, content-type",
+      "access-control-max-age": "86400",
       "cache-control": "no-store",
     },
   });

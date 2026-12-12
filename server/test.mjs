@@ -171,3 +171,6 @@ console.log("All server checks passed.");
 
 // Signing in with Singpass has its own checks
 await import("./test-singpass.mjs");
+
+// Accounts in the database have their own checks
+await import("./test-accounts.mjs");

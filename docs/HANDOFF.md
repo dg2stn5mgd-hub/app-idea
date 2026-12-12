@@ -1,6 +1,6 @@
 # Carriage: where things stand (handover for a new chat)
 
-Last updated: 9 December 2026 (afternoon). Read this first, then README.md, before doing anything.
+Last updated: 12 December 2026. Read this first, then README.md, before doing anything.
 
 ## About the person
 - Issac, 17, JC student in Singapore (not a coder). Explain things simply, step by step, with screenshots as the main way of working together.
@@ -35,8 +35,8 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
 
 ## Cloudflare access for Claude
 - Sessions should run in the Claude environment **app-idea**. It holds a Cloudflare API token as a network secret for `api.cloudflare.com` (Claude never sees it; the proxy adds it), and allows `carriage-live.dg2stn5mgd.workers.dev` (to test the helper), `docs.developer.singpass.gov.sg` and `2816701917-files.gitbook.io` (Singpass docs and their downloads: button assets, test-person list), and `stg-id.singpass.gov.sg` (Singpass staging). Singpass's staging login page is on `login.stg-id.singpass.gov.sg`, which is not allowed.
-- Token "Claude carriage-live": "Edit Cloudflare Workers" template plus **D1: Edit**, expires 9 March 2027. It reaches only the Cloudflare account that has carriage-live and the carriage Pages site (the dg2stn5mgd Hide My Email login). Find the account ID with `GET /client/v4/accounts`.
-- Deploy code only (keeps settings and secrets): `PUT /client/v4/accounts/{account}/workers/scripts/carriage-live/content` with a multipart form: `metadata={"main_module":"worker.js"}` and **both** files, `worker.js` and `singpass.js` (each `type=application/javascript+module`). Set a secret: `PUT .../scripts/carriage-live/secrets` with `{name, text, type: "secret_text"}`, piping the value in so it's never printed.
+- Token "Claude carriage-live": "Edit Cloudflare Workers" template plus **D1: Edit**, expires 9 March 2027. Run SQL on the database with `POST /client/v4/accounts/{account}/d1/database/93c70a41-2ec8-4a8f-aaad-04e62141be75/query` and `{"sql": "..."}`. It reaches only the Cloudflare account that has carriage-live and the carriage Pages site (the dg2stn5mgd Hide My Email login). Find the account ID with `GET /client/v4/accounts`.
+- Deploy code only (keeps settings and secrets): `PUT /client/v4/accounts/{account}/workers/scripts/carriage-live/content` with a multipart form: `metadata={"main_module":"worker.js"}` and **all three** files, `worker.js`, `singpass.js` and `accounts.js` (each `type=application/javascript+module`). Set a secret: `PUT .../scripts/carriage-live/secrets` with `{name, text, type: "secret_text"}`, piping the value in so it's never printed.
 - Watch out: the user also has a second, empty Cloudflare account (a different Hide My Email login). The first token was made there by mistake and may still exist; it can be deleted. Cloudflare's menu no longer has "My Profile": API tokens are at dash.cloudflare.com/profile/api-tokens.
 
 ## The plan to launch (agreed 9 Dec 2026; JC orientation is around February, so steps 1 and 2 run side by side)
@@ -46,7 +46,13 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
    - Singpass sign-in (FAPI 2.0, staging first). **Built; waiting for the user's test with a Singpass test person.**
    - Real server: database for accounts (Cloudflare D1 on the existing account), saved profiles, matching real people on the same train, waves, chats, reminder notifications (Web Push).
      - Store only what's needed: Singpass `sub` (unique to Carriage, not NRIC), name, date of birth (marked verified), plus profile, commute, interests, waves, chats. No NRIC, no address.
-     - The Cloudflare token has **D1: Edit** (added 9 Dec 2026; checked: listing D1 databases works, none made yet).
+     - ✅ **Slice 1 done (12 Dec): accounts.** D1 database **carriage** (ID `93c70a41-2ec8-4a8f-aaad-04e62141be75`, APAC) bound to carriage-live as `DB`; tables in `server/schema.sql`; code in `server/accounts.js`; see server/README.md "Accounts".
+       - "Create my account" after Verify with Singpass saves the account (the signed ticket proves name and DOB). The phone keeps a token (`localStorage` "carriage-account") and its exact commute with the home address ("carriage-commute"); the server gets stations and times only.
+       - Reopening the app loads the account; edits (interests, commute, who to meet) sync a moment later; welcome screen "Sign in" = Singpass again; Me tab has Sign out and Delete my account.
+       - Without Singpass (the Skip button, the claude.ai preview) sign-up stays a demo and saves nothing. Make Singpass required in the testing phase.
+       - Not built yet: the "safety record" the Privacy Policy promises (keep the Singpass id of banned people for 12 months); today Delete removes everything.
+     - **Next slices:** (2) real matching: other accounts on the same line, direction and time, using the saved legs; (3) waves; (4) chats; (5) reports and blocks; (6) reminders (Web Push). The fake riders stay until (2) works.
+     - Decision for the user: drop the phone number + code steps? Singpass already proves who they are, the server doesn't keep the number, and SMS codes cost money. (Privacy Policy still lists the phone number.)
    - Safety plan: who reads reports and blocks, how fast, what gets someone banned. Written down (schools and parents will ask).
    - Legal: contact email and a named Data Protection Officer (PDPA) in the Privacy Policy; someone with legal knowledge reviews Terms and Privacy.
    - Real web address and email (e.g. carriage.sg / hello@carriage.sg, registered to CARRIAGE LABS) instead of carriage-eob.pages.dev.
