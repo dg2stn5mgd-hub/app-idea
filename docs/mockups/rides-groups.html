@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carriage: Rides groups, nicer (sample)</title>
+<style>
+:root{--bg:#faf6ee;--surface:#fff;--fill:rgba(43,42,38,.06);--fg:#2b2a26;--text:#3d3b35;--muted:#7d776b;--line:rgba(43,42,38,.1);
+--accent:#2f6b4f;--accent-light:#4f9a73;--accent-soft:rgba(47,107,79,.12);--ccl:#fa9e0d;--shadow:0 1px 2px rgba(60,50,30,.05),0 8px 24px rgba(60,50,30,.07);
+--radius:22px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font);background:#e9e3d6;color:var(--text);padding:28px;display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px}.label{font-weight:700;color:var(--fg);font-size:15px}
+.phone{width:375px;height:812px;background:var(--bg);border-radius:44px;box-shadow:0 20px 50px rgba(60,50,30,.25);overflow:hidden;position:relative;
+background-image:radial-gradient(120% 40% at 50% 0,rgba(224,122,95,.1),transparent)}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600;color:var(--fg)}
+.screen{padding:4px 18px 100px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none;border:3px solid #fff}
+.s1{background:linear-gradient(160deg,#cbb998,#a8967a)}.s2{background:linear-gradient(160deg,#d6b48e,#b08a63)}.s3{background:linear-gradient(160deg,#bfb39b,#948770)}
+.s4{background:linear-gradient(160deg,#d9c3a5,#b39b7b)}.s5{background:linear-gradient(160deg,#c4a98a,#9c8263)}
+/* hero */
+.hero{border-radius:26px;padding:18px 18px 16px;color:#fff;background:linear-gradient(150deg,#2f6b4f,#3f8462 60%,#4f9a73);box-shadow:0 10px 26px rgba(47,107,79,.28);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hero small{font-size:12px;opacity:.85;font-weight:600;letter-spacing:.02em}
+.hero h1{font-size:26px;letter-spacing:-.02em;margin:4px 0 2px;line-height:1.15}
+.hero p{font-size:13px;opacity:.85}
+.mini{display:flex;align-items:center;gap:0;margin-top:14px}
+.mini i{flex:1;height:4px;background:rgba(255,255,255,.35)}.mini i.on{background:var(--ccl)}
+.mini b{width:10px;height:10px;border-radius:50%;background:#fff;flex:none}
+.mini b.ccl{background:var(--ccl);box-shadow:0 0 0 3px rgba(250,158,13,.35)}
+.mini-l{display:flex;justify-content:space-between;font-size:11px;opacity:.85;margin-top:6px}
+/* waved */
+.h2{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px}
+.h2 b{color:var(--fg);font-size:17px}.h2 span{font-size:13px;color:var(--accent);font-weight:700}
+.wavecard{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;align-items:center;gap:14px;border:1.5px solid rgba(47,107,79,.35)}
+.stack{display:flex}.stack .av{margin-left:-12px}.stack .av:first-child{margin-left:0}
+.wavecard .t{flex:1;font-size:14px;color:var(--text);line-height:1.35}.wavecard .t b{color:var(--fg)}
+.pill{background:var(--accent);color:#fff;font-weight:700;font-size:13px;padding:9px 14px;border-radius:99px;white-space:nowrap}
+/* on your ride carousel */
+.rail{display:flex;gap:10px;overflow:hidden;margin:0 -18px;padding:2px 18px 6px}
+.pcard{flex:none;width:118px;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:14px 10px 12px;text-align:center}
+.pcard .av{width:58px;height:58px;font-size:19px;margin:0 auto 8px;border:none}
+.pcard .n{font-weight:700;color:var(--fg);font-size:15px}
+.pcard .m{font-size:11.5px;color:var(--muted);margin-top:2px}
+.pcard .og{display:inline-block;margin-top:8px;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:99px}
+.pcard.more{display:flex;flex-direction:column;justify-content:center;align-items:center;background:var(--fill);box-shadow:none;color:var(--fg);font-weight:700}
+.pcard.more span{font-size:24px}
+/* earlier later */
+.quiet{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;display:flex;align-items:center;gap:12px}
+.clock{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.clock svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round}
+.quiet .t{flex:1}.quiet .t b{display:block;color:var(--fg);font-size:15px}.quiet .t span{font-size:12.5px;color:var(--muted)}
+.chev{color:var(--muted);font-size:20px}
+.tabs{position:absolute;left:12px;right:12px;bottom:14px;height:66px;background:rgba(255,252,246,.94);border-radius:26px;box-shadow:0 8px 24px rgba(60,50,30,.12);display:flex;justify-content:space-around;align-items:center}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--fg);font-weight:600;padding:6px 14px;border-radius:18px}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--accent);background:var(--fill)}
+.rate{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;font-size:13.5px;margin-bottom:12px}
+.rate b{color:var(--fg)}.rate .pill{margin-left:auto;padding:7px 12px}
+</style></head><body>
+<div class="col"><div class="label">Same 3 groups, more life</div>
+<div class="phone"><div class="status"><span>7:12</span><span>●●●</span></div>
+<div class="screen">
+ <div class="rate"><span>How was your ride with <b>Rachel</b>?</span><span class="pill">Rate it</span></div>
+ <div class="hero">
+  <small>GOOD MORNING, ISSAC</small>
+  <h1>36 J1s ride<br>your train</h1>
+  <p>Paya Lebar → Lorong Chuan · 7:40</p>
+  <div class="mini"><b></b><i class="on"></i><b class="ccl"></b><i class="on"></i><b class="ccl"></b><i class="on"></i><b></b></div>
+  <div class="mini-l"><span>You</span><span>Lorong Chuan</span></div>
+ </div>
+
+ <div class="h2"><b>Waved at you</b><span>3 new</span></div>
+ <div class="wavecard">
+  <div class="stack"><div class="av s2">H</div><div class="av s3">M</div><div class="av s5">N</div></div>
+  <div class="t"><b>Hana, Marcus</b> and <b>Nina</b> want to ride with you</div>
+  <span class="pill">See</span>
+ </div>
+
+ <div class="h2"><b>On your ride</b><span>See all 33</span></div>
+ <div class="rail">
+  <div class="pcard"><div class="av s1">C</div><div class="n">Chloe</div><div class="m">Boards Tai Seng</div><span class="og">Same OG</span></div>
+  <div class="pcard"><div class="av s4">R</div><div class="n">Ravi</div><div class="m">Boards Bartley</div><span class="og">Badminton</span></div>
+  <div class="pcard"><div class="av s2">K</div><div class="n">Kai</div><div class="m">Boards Paya Lebar</div><span class="og">K-pop</span></div>
+  <div class="pcard more"><span>+30</span>more</div>
+ </div>
+
+ <div class="h2"><b>A bit earlier or later</b><span>5</span></div>
+ <div class="quiet">
+  <div class="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div>
+  <div class="t"><b>5 people</b><span>Within 12 to 25 min of your train</span></div>
+  <span class="chev">›</span>
+ </div>
+</div>
+<div class="tabs">
+ <div class="tab on"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="15" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg>Rides</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14 15c2.5-.3 5 1 6 4"/></svg>Met</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-3.5 3.8-5 7-5s6 1.5 7 5"/></svg>Me</div>
+</div></div></div>
+</body></html>
