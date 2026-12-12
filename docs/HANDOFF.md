@@ -1,6 +1,6 @@
 # Carriage: where things stand (handover for a new chat)
 
-Last updated: 9 December 2026 (afternoon). Read this first, then README.md, before doing anything.
+Last updated: 12 December 2026. Read this first, then README.md, before doing anything.
 
 ## About the person
 - Issac, 17, JC student in Singapore (not a coder). Explain things simply, step by step, with screenshots as the main way of working together.
@@ -29,7 +29,8 @@ Last updated: 9 December 2026 (afternoon). Read this first, then README.md, befo
 4. 🟡 **Verify with Singpass** is built and live (9 Dec), in staging. See server/README.md, "Verify with Singpass".
    - Server: `server/singpass.js` (routes /auth/start and /auth/callback; tests in `server/test-singpass.mjs`, run by `node server/test.mjs`). New secret **AUTH_SESSION_KEY**, saved by Claude through the API. Real Singpass staging accepted our pushed authorization request (keys, JWKS and App ID all good).
    - App: the "About you" step (23) has Singpass's official black "Verify with Singpass" button (`prototype/vendor/singpass/`). Answers so far are kept in sessionStorage for the trip to Singpass. On return, the name and age show as verified and the birthday is locked. If Singpass says they're outside 16–18, they can't continue. `SINGPASS_TESTING = true` shows a "test accounts only" note. Still optional for now (manual birthday works) because real students can't verify until production.
-   - **Next:** the user tests on their iPad with a test person: S7790714I (17), S7790610Z (17), S7790693B (20, should be turned away), password from the docs' Myinfo test personas page. Then think about making Singpass replace the phone + code steps.
+   - ✅ **Tested on the user's iPad (12 Dec):** test person S7790714I came back as WEI TING LEE, 17, born 3 Mar 2009; the card showed verified and the birthday locked. The Singpass login page asks for a login method: choose **Use password**. Test password for all Myinfo test personas: `Userinfo@2024` (public, from the docs' Myinfo test personas page). Singpass sends names in capitals, so the card now shows them as "Wei Ting Lee" (`niceName`, keeps bin/binte/s/o/d/o small). The First name box is left for the student to type, since name order varies.
+   - **Next:** test S7790693B (20, should be turned away with the red "not 16 to 18" message). Then think about making Singpass replace the phone + code steps.
    - Singpass charges per Myinfo sign-in (Myinfo Standard tier; prices on the portal's Billing page), so it's used once at sign-up, not on every login.
 5. ⬜ Production: mother accepts the services agreement; apply once the design is polished.
 

@@ -2907,11 +2907,16 @@ function backFromSingpass() {
   } else state.spError = q.get("singpass-error") || "failed";
   return true;
 }
+// Singpass sends names in capitals ("WEI TING LEE"): show them as "Wei Ting Lee",
+// keeping joining words in small letters ("Ahmad bin Ismail", "Ravi s/o Kumar")
+const NAME_JOINERS = new Set(["bin", "binte", "binti", "bte", "s/o", "d/o"]);
+const niceName = n => String(n || "").toLowerCase().split(/\s+/).filter(Boolean)
+  .map(w => NAME_JOINERS.has(w) ? w : w.replace(/(^|[-'’(])(\p{L})/gu, (m, p, c) => p + c.toUpperCase())).join(" ");
 function singpassBlock(pf) {
   const v = pf.verified;
   if (v) return `<div class="sp-done" role="status"><span class="sp-tick" aria-hidden="true">✓</span>
     <div><b>Verified with Singpass${v.test ? " (test account)" : ""}</b>
-    <span class="small muted">${esc(v.name)}, ${esc(String(v.age))}. Others only see your first name and age.</span></div></div>`;
+    <span class="small muted">${esc(niceName(v.name))}, ${esc(String(v.age))}. Others only see your first name and age.</span></div></div>`;
   if (!onWebsite || !LIVE_API) return "";      // the claude.ai preview can't reach Singpass
   const problem = { age: `Singpass shows you're not ${JC_MIN} to ${JC_MAX}, so you can't join Carriage.`,
     cancelled: "You cancelled the Singpass check. You can try again.", unavailable: "Singpass isn't available right now. Try again in a moment.",
