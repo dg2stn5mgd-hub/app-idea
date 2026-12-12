@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carriage: Rides as home (sample)</title>
+<style>
+:root{--bg:#faf6ee;--surface:#fff;--fill:rgba(43,42,38,.06);--fg:#2b2a26;--text:#3d3b35;--muted:#7d776b;--line:rgba(43,42,38,.1);
+--accent:#2f6b4f;--accent-soft:rgba(47,107,79,.12);--ccl:#fa9e0d;--shadow:0 1px 2px rgba(60,50,30,.05),0 8px 24px rgba(60,50,30,.07);
+--avatar:linear-gradient(160deg,#cbb998,#a8967a);--radius:22px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font);background:#e9e3d6;color:var(--text);padding:28px;display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px}
+.label{font-weight:700;color:var(--fg);font-size:15px}
+.phone{width:375px;height:780px;background:var(--bg);border-radius:44px;box-shadow:0 20px 50px rgba(60,50,30,.25);overflow:hidden;position:relative;
+background-image:radial-gradient(120% 40% at 50% 0,rgba(224,122,95,.1),transparent)}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600;color:var(--fg)}
+.screen{padding:8px 18px 100px}
+.hello{font-size:14px;color:var(--muted);margin-top:8px}
+h1{font-size:28px;color:var(--fg);letter-spacing:-.02em;margin:2px 0 16px}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:4px 10px;border-radius:99px}
+.who{display:flex;align-items:center;gap:12px;margin:14px 0 4px}
+.av{width:48px;height:48px;border-radius:50%;background:var(--avatar);display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+.av.me{background:var(--accent)}
+.av.sm{width:34px;height:34px;font-size:13px}
+.name{font-weight:700;color:var(--fg);font-size:18px}
+.sub{font-size:13px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0}
+.fact{background:var(--fill);border-radius:14px;padding:10px}
+.fact b{display:block;color:var(--fg);font-size:17px}
+.fact span{font-size:11px;color:var(--muted)}
+.btn{display:block;text-align:center;background:var(--accent);color:#fff;font-weight:700;border-radius:99px;padding:14px;font-size:16px}
+.btn.ghost{background:var(--fill);color:var(--fg);margin-top:8px}
+/* line strip */
+.strip{position:relative;margin:18px 4px 6px;height:62px}
+.track{position:absolute;left:8px;right:8px;top:14px;height:6px;border-radius:3px;background:rgba(250,158,13,.28)}
+.ride{position:absolute;top:14px;height:6px;border-radius:3px;background:var(--ccl)}
+.stn{position:absolute;top:10px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff;border:3px solid rgba(250,158,13,.5)}
+.stn.on{border-color:var(--ccl)}
+.stn.you{border-color:var(--accent);background:var(--accent)}
+.stn.meet{width:22px;height:22px;top:6px;margin-left:-11px;border:3px solid var(--ccl);background:#fff}
+.stn.meet::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ccl)}
+.sname{position:absolute;top:30px;transform:translateX(-50%);font-size:10.5px;color:var(--muted);white-space:nowrap;text-align:center;line-height:1.25}
+.sname b{color:var(--fg);font-size:11px}
+.line-name{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ccl)}
+.more{font-weight:700;color:var(--fg);font-size:15px;margin:22px 2px 10px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.row + .row{border-top:1px solid var(--line)}
+.wave{margin-left:auto;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:7px 14px;border-radius:99px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;background:rgba(255,252,246,.92);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-top:10px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--accent)}
+.where{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45}
+.where b{color:var(--fg)}
+</style></head><body>
+
+<div class="col"><div class="label">A. Rides first, with a small line strip</div>
+<div class="phone"><div class="status"><span>7:12</span><span>●●●</span></div>
+<div class="screen">
+ <div class="hello">Good morning, Issac</div>
+ <h1>Your ride today</h1>
+ <div class="card">
+  <span class="tag">Today · Mon 14 Dec</span>
+  <div class="who"><div class="av">WT</div><div><div class="name">Wei Ting</div><div class="sub">Cosmo OG 3 · likes badminton, K-dramas</div></div></div>
+  <div class="strip">
+   <div class="track"></div>
+   <div class="ride" style="left:8px;right:8px"></div>
+   <div class="stn you" style="left:4%"></div><div class="sname" style="left:6%"><b>You</b><br>Paya Lebar</div>
+   <div class="stn on" style="left:24%"></div>
+   <div class="stn meet" style="left:44%"></div><div class="sname" style="left:44%"><b>Wei Ting</b><br>Tai Seng</div>
+   <div class="stn on" style="left:64%"></div>
+   <div class="stn on" style="left:80%"></div>
+   <div class="stn on" style="left:96%"></div><div class="sname" style="left:92%"><b>School</b><br>Lorong Chuan</div>
+  </div>
+  <div class="facts"><div class="fact"><b>7:39</b><span>Your train</span></div><div class="fact"><b>Car 3</b><span>Meet here</span></div><div class="fact"><b>7:28</b><span>Leave home</span></div></div>
+  <div class="btn">Say hi to Wei Ting</div>
+ </div>
+ <div class="more">More people on your train</div>
+ <div class="card" style="padding:4px 0">
+  <div class="row"><div class="av sm">MK</div><div><div class="name" style="font-size:15px">Marcus</div><div class="sub">Boards at Bartley · 7:42</div></div><span class="wave">Wave</span></div>
+  <div class="row"><div class="av sm">AL</div><div><div class="name" style="font-size:15px">Aisha</div><div class="sub">Boards at MacPherson · 7:36</div></div><span class="wave">Wave</span></div>
+ </div>
+</div>
+<div class="tabs">
+ <div class="tab on"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="15" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg>Rides</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14 15c2.5-.3 5 1 6 4"/></svg>Met</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-3.5 3.8-5 7-5s6 1.5 7 5"/></svg>Me</div>
+</div></div></div>
+
+<div class="col"><div class="label">B. Rides first, no map at all</div>
+<div class="phone"><div class="status"><span>7:12</span><span>●●●</span></div>
+<div class="screen">
+ <div class="hello">Good morning, Issac</div>
+ <h1>Your ride today</h1>
+ <div class="card">
+  <span class="tag">Today · Mon 14 Dec</span>
+  <div class="who"><div class="av">WT</div><div><div class="name">Wei Ting</div><div class="sub">Cosmo OG 3 · likes badminton, K-dramas</div></div></div>
+  <div class="line-name"><span class="dot"></span>Circle Line towards Lorong Chuan</div>
+  <div class="where">Wei Ting gets on at <b>Tai Seng</b>, 2 stops after you.</div>
+  <div class="facts"><div class="fact"><b>7:39</b><span>Your train</span></div><div class="fact"><b>Car 3</b><span>Meet here</span></div><div class="fact"><b>7:28</b><span>Leave home</span></div></div>
+  <div class="btn">Say hi to Wei Ting</div>
+ </div>
+ <div class="more">More people on your train</div>
+ <div class="card" style="padding:4px 0">
+  <div class="row"><div class="av sm">MK</div><div><div class="name" style="font-size:15px">Marcus</div><div class="sub">Boards at Bartley · 7:42</div></div><span class="wave">Wave</span></div>
+  <div class="row"><div class="av sm">AL</div><div><div class="name" style="font-size:15px">Aisha</div><div class="sub">Boards at MacPherson · 7:36</div></div><span class="wave">Wave</span></div>
+ </div>
+</div>
+<div class="tabs">
+ <div class="tab on"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="15" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg>Rides</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14 15c2.5-.3 5 1 6 4"/></svg>Met</div>
+ <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-3.5 3.8-5 7-5s6 1.5 7 5"/></svg>Me</div>
+</div></div></div>
+</body></html>
