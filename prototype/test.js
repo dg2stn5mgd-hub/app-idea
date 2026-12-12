@@ -87,7 +87,7 @@ const assert = require('assert');
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
   // A pretend accounts server (the real one is server/accounts.js)
-  const fake = { account: null, sent: [], expireNext: false, theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
+  const fake = { account: null, sent: [], expireNext: false, rides: [], msgs: [], theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
   const waveState = () => { const at = Math.floor(Date.now() / 1000) - 7200, list = set => [...set].map(id => ({ id, at }));
     return { sent: list(fake.sentTo), matched: list(fake.matched), incoming: list([...fake.theyWaved].filter(id => !fake.sentTo.has(id) && !fake.matched.has(id) && !fake.hidden.has(id))) }; };
   const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
@@ -111,6 +111,15 @@ const assert = require('assert');
     if (route === 'POST /api/signout') return say(200, { signedOut: true });
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
     if (route === 'GET /api/waves') return say(200, waveState());
+    if (route === 'GET /api/rides') return say(200, { rides: fake.rides });
+    if (route === 'POST /api/rides') {
+      fake.rides.push({ id: 'ride-1', with: body.to, planner: true, day: body.day, plan: body.plan, status: 'planned', cancelledBy: null, mine: { spot: body.spot, answers: body.answers }, theirs: null });
+      return say(200, { rides: fake.rides });
+    }
+    if (route === 'POST /api/rides/accept') { Object.assign(fake.rides.find(r => r.id === body.id), { status: 'booked', mine: { spot: body.spot, answers: body.answers } }); return say(200, { rides: fake.rides }); }
+    if (route === 'POST /api/rides/cancel') { Object.assign(fake.rides.find(r => r.id === body.id), { status: 'cancelled', cancelledBy: 'me' }); return say(200, { rides: fake.rides }); }
+    if (route === 'GET /api/messages') { const after = Number(u.searchParams.get('after') || 0); return say(200, { messages: fake.msgs.filter(m => m.id > after) }); }
+    if (route === 'POST /api/messages') { const m = { id: fake.msgs.length + 1, mine: true, with: body.to, text: body.text, at: Math.floor(Date.now() / 1000) }; fake.msgs.push(m); return say(200, { message: m }); }
     if (route === 'POST /api/waves') {
       if (fake.theyWaved.has(body.to)) { fake.matched.add(body.to); fake.sentTo.delete(body.to); return say(200, { status: 'matched', ...waveState() }); }
       fake.sentTo.add(body.to); return say(200, { status: 'sent', ...waveState() });
@@ -199,9 +208,65 @@ const assert = require('assert');
   await tap({ waveback: bea1 }); await toastSays(/You both waved/);
   assert.equal(await sp.evaluate(n => state.waves[n], bea1), 'mutual');
   assert.ok(fake.sent.filter(x => x.route.startsWith('POST /api/waves')).every(x => x.auth === 'Bearer tok-1'), 'signed in every time');
+  // Planning a ride with a real match: the day is a real date you ride, and the plan goes to the server
+  await tap({ plan: bea1 });
+  assert.deepEqual(await sp.evaluate(() => [state.spot, state.questions.size]), ['', 0], "a real account doesn't start with the demo person's answers");
+  await tap({ confirm: '' }); await toastSays(/Add how Bea · Cosmo OG 3 can spot you/);
+  await sp.fill('#spot', 'Red bag, by the door');
+  await tap({ q: 'Song on repeat?' }); await sp.fill('#ans-0', 'Golden Hour');
+  const day = await sp.evaluate(() => [state.dayDate, state.day]);
+  assert.ok(day[0] > new Date().toISOString().slice(0, 10) || day[1] === 'Tomorrow', 'a day after today: ' + day);
+  await tap({ confirm: '' }); await toastSays(/Plan sent to Bea · Cosmo OG 3/);
+  const planned = fake.sent.find(x => x.route === 'POST /api/rides').body;
+  assert.equal(planned.to, 'r1');
+  assert.equal(planned.day, day[0]);
+  assert.ok(planned.plan.line && planned.plan.start && Number.isInteger(planned.plan.at), JSON.stringify(planned));
+  assert.deepEqual([planned.spot, planned.answers], ['Red bag, by the door', { 'Song on repeat?': 'Golden Hour' }]);
+  assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-spot')), 'Red bag, by the door', 'remembered for next time');
+  assert.match(await sp.textContent('main'), /Waiting for Bea · Cosmo OG 3 to accept/);
+  assert.deepEqual(await sp.evaluate(() => [state.booked.n, state.booked.id]), [bea1, 'ride-1']);
+  // A quick message goes through the server; free text isn't offered before you've met
+  await tap({ qmsg: "I'm on the train" }); await toastSays(/Sent to Bea · Cosmo OG 3/);
+  assert.deepEqual(fake.sent.filter(x => x.route === 'POST /api/messages').map(x => [x.body.to, x.body.text]), [['r1', "I'm on the train"]]);
+  assert.deepEqual(await sp.evaluate(n => state.chats[n].map(x => [x.me, x.text, x.id]), bea1), [[true, "I'm on the train", 1]]);
+  // Bea accepts on her phone: the next check shows it, with her answers
+  Object.assign(fake.rides[0], { status: 'booked', theirs: { spot: 'Blue cap, by the door', answers: { 'Song on repeat?': 'Espresso' } } });
+  await sp.evaluate(() => loadRides()); await toastSays(/accepted your ride plan/);
+  const booked = await sp.textContent('main');
+  assert.match(booked, /Bea · Cosmo OG 3 accepted/); assert.match(booked, /Blue cap, by the door/); assert.match(booked, /Espresso/);
+  // Her reply: counted as unread until you open the chat
+  fake.msgs.push({ id: 2, mine: false, with: 'r1', text: 'See you soon!', at: Math.floor(Date.now() / 1000) });
+  await sp.evaluate(() => loadMessages()); await toastSays(/Bea · Cosmo OG 3: See you soon!/);
+  assert.equal(await sp.evaluate(n => state.unread[n], bea1), 1);
+  await tap({ chat: bea1 });
+  assert.equal(await sp.evaluate(n => state.unread[n], bea1), undefined);
+  assert.deepEqual(JSON.parse(await sp.evaluate(() => localStorage.getItem('carriage-read'))), { r1: 2 });
+  const thread = await sp.textContent('#thread');
+  assert.ok(thread.indexOf("I'm on the train") < thread.indexOf('See you soon!'), 'in order');
+  assert.ok(await sp.$('[data-qmsg]') && !(await sp.$('#chatmsg')), 'quick messages only, no free chat yet');
+  // The other Bea sends you a plan: you see it and accept with your own answers
+  fake.rides.push({ id: 'ride-2', with: 'r2', planner: false, day: fake.rides[0].day, status: 'planned', cancelledBy: null, mine: null,
+    plan: { ...fake.rides[0].plan, car: 2 }, theirs: { spot: 'Green jacket', answers: {} } });
+  await sp.evaluate(() => loadRides()); await toastSays(/Bea · Nexus OG 1 planned a ride with you/);
+  await tap({ plan: bea2 });
+  const invite = await sp.textContent('main');
+  assert.match(invite, /Bea · Nexus OG 1 planned a ride with you/); assert.match(invite, /Carriage 2/); assert.match(invite, /Green jacket/);
+  await tap({ acceptplan: '' }); await toastSays(/Ride booked with Bea · Nexus OG 1/);
+  assert.match(await sp.textContent('.ticket'), /Carriage 2/, "the ticket shows the plan's carriage");
+  assert.equal(fake.sent.find(x => x.route === 'POST /api/rides/accept').body.id, 'ride-2');
+  // Cancelling your plan with the first Bea: the other ride is now the next one
+  await tap({ plan: bea1 }); await tap({ cancelplan: '' }); await toastSays(/Plan cancelled/);
+  assert.equal(fake.sent.find(x => x.route === 'POST /api/rides/cancel').body.id, 'ride-1');
+  assert.equal(await sp.evaluate(() => state.booked && state.booked.n), bea2);
+  // The other Bea can't make it: you're told, and nothing's booked
+  Object.assign(fake.rides[1], { status: 'cancelled', cancelledBy: 'them' });
+  await sp.evaluate(() => loadRides()); await toastSays(/can't make the ride/);
+  assert.equal(await sp.evaluate(() => state.booked), null);
+  await tap({ tab: '4' });
   const real = await sp.evaluate(() => { const f = findMatches(state.commute);
-    return { out: f.out.map(m => m.p.n), later: f.outsideWindow.map(m => m.p.n), incoming: Object.keys(state.incoming).length, chats: Object.keys(state.chats).length, met: metList().length }; });
-  assert.deepEqual(real, { out: ['Bea · Cosmo OG 3'], later: ['Bea · Nexus OG 1'], incoming: 0, chats: 0, met: 0 }, 'two Beas told apart by their OG; no made-up waves, chats or rides');
+    const madeUp = o => Object.keys(o).filter(n => !state.riders.some(r => r.n === n)).length;
+    return { out: f.out.map(m => m.p.n), later: f.outsideWindow.map(m => m.p.n), incoming: madeUp(state.incoming), chats: madeUp(state.chats), waves: madeUp(state.waves), met: metList().length }; });
+  assert.deepEqual(real, { out: ['Bea · Cosmo OG 3'], later: ['Bea · Nexus OG 1'], incoming: 0, chats: 0, waves: 0, met: 0 }, 'two Beas told apart by their OG; no made-up waves, chats or rides');
   assert.ok(fake.sent.some(x => x.route === 'GET /api/riders' && x.auth === 'Bearer tok-1'), 'asked the server, signed in');
   await sp.click('[data-tab="10"]');
   assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);

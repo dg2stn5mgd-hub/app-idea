@@ -58,6 +58,38 @@ CREATE TABLE IF NOT EXISTS waves (
 );
 CREATE INDEX IF NOT EXISTS waves_to ON waves(to_id);
 
+-- Rides two matched students plan together. The planner (a) picks the day, carriage and how to spot them, and
+-- answers up to 3 warm-up questions; the other (b) accepts with their own. Then it's booked for both.
+CREATE TABLE IF NOT EXISTS rides (
+  id           TEXT PRIMARY KEY,
+  a_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- who planned it
+  b_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- who it's with
+  day          TEXT NOT NULL,              -- YYYY-MM-DD, Singapore time
+  plan         TEXT NOT NULL,              -- JSON: line, start, end, at (the planner's minutes after midnight at start), car, seat
+  a_part       TEXT NOT NULL,              -- JSON: spot, answers (what b sees)
+  b_part       TEXT,                       -- JSON: spot, answers (what a sees), once b accepts
+  status       TEXT NOT NULL,              -- planned | booked | cancelled
+  cancelled_by TEXT,                       -- the id of whoever cancelled
+  a_fb         TEXT,                       -- JSON: a's private feedback after the ride
+  b_fb         TEXT,                       -- JSON: b's private feedback after the ride
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rides_a ON rides(a_id);
+CREATE INDEX IF NOT EXISTS rides_b ON rides(b_id);
+
+-- Messages. Before two students have met, only the app's quick messages ("I'm on the train") can be sent, and
+-- only while they have a ride planned. Free chat comes after a ride, if both want to stay in touch.
+CREATE TABLE IF NOT EXISTS messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text        TEXT NOT NULL,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_to ON messages(to_id, id);
+CREATE INDEX IF NOT EXISTS messages_from ON messages(from_id, id);
+
 -- A database made before 12 Dec 2026 also needs these two columns (run once; "duplicate column" means it's done):
 --   ALTER TABLE users ADD COLUMN og TEXT;
 --   ALTER TABLE users ADD COLUMN signup_code TEXT;

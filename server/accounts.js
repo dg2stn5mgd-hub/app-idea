@@ -16,6 +16,12 @@
 //   POST   /api/waves            { to }                                    wave at someone on your train
 //   POST   /api/waves/take-back  { to }                                    take your wave back
 //   POST   /api/waves/not-now    { from }                                  hide someone's wave (they're never told)
+//   GET    /api/rides                                                      your ride plans
+//   POST   /api/rides            { to, day, plan, spot, answers }          plan a ride with a match
+//   POST   /api/rides/accept     { id, spot, answers }                     accept a plan someone sent you
+//   POST   /api/rides/cancel     { id }                                    cancel a plan
+//   GET    /api/messages?after=N                                           your messages (after message N)
+//   POST   /api/messages         { to, text }                              send a message
 //
 // Everything but /api/code, /api/account and /api/signin needs "Authorization: Bearer <token>".
 //
@@ -53,6 +59,12 @@ export async function handleApi(request, env, url, reply) {
     if (route === "POST /api/waves") return reply(await wave(request, env), 200, env);
     if (route === "POST /api/waves/take-back") return reply(await takeBack(request, env), 200, env);
     if (route === "POST /api/waves/not-now") return reply(await notNow(request, env), 200, env);
+    if (route === "GET /api/rides") return reply(await ridesOf(env, await signedIn(request, env)), 200, env);
+    if (route === "POST /api/rides") return reply(await planRide(request, env), 200, env);
+    if (route === "POST /api/rides/accept") return reply(await acceptRide(request, env), 200, env);
+    if (route === "POST /api/rides/cancel") return reply(await cancelRide(request, env), 200, env);
+    if (route === "GET /api/messages") return reply(await messagesOf(env, await signedIn(request, env), url.searchParams.get("after")), 200, env);
+    if (route === "POST /api/messages") return reply(await sendMessage(request, env), 200, env);
     throw new Problem(404, "No such address.", "not_found");
   } catch (e) {
     if (e instanceof Problem) return reply({ error: e.message, code: e.code }, e.status, env);
@@ -192,6 +204,8 @@ async function deleteMe(request, env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM waves WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
+    env.DB.prepare("DELETE FROM messages WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
+    env.DB.prepare("DELETE FROM rides WHERE a_id = ? OR b_id = ?").bind(user.id, user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
   ]);
   console.log(JSON.stringify({ api: "account_deleted" }));
@@ -309,6 +323,105 @@ async function notNow(request, env) {
   const me = await signedIn(request, env), from = personId(await readBody(request), "from");
   await env.DB.prepare("UPDATE waves SET declined = 1 WHERE from_id = ? AND to_id = ?").bind(from, me.id).run();
   return wavesOf(env, me);
+}
+
+// ---------- rides ----------
+const PLAN_DAYS = 14;    // how far ahead a ride can be planned
+const sgToday = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);
+const ACTIVE = "status IN ('planned', 'booked') AND day >= ?";
+
+async function ridesOf(env, me) {
+  const { results } = await env.DB.prepare("SELECT * FROM rides WHERE (a_id = ? OR b_id = ?) AND day >= ? ORDER BY day, created_at")
+    .bind(me.id, me.id, sgToday(-7)).all();
+  return { rides: (results || []).map(r => {
+    const planner = r.a_id === me.id;
+    return { id: r.id, with: planner ? r.b_id : r.a_id, planner, day: r.day, plan: parse(r.plan, {}), status: r.status,
+      cancelledBy: r.cancelled_by ? (r.cancelled_by === me.id ? "me" : "them") : null,
+      mine: parse(planner ? r.a_part : r.b_part, null), theirs: parse(planner ? r.b_part : r.a_part, null) };
+  }) };
+}
+const activeRide = (env, x, y) => env.DB.prepare(`SELECT * FROM rides WHERE ((a_id = ? AND b_id = ?) OR (a_id = ? AND b_id = ?)) AND ${ACTIVE}`)
+  .bind(x, y, y, x, sgToday(-1)).first();
+
+// What each of you shows the other: how to spot you, and up to 3 warm-up answers
+function cleanPart(body) {
+  const spot = text(body.spot, 80, "How to spot you");
+  if (!spot) bad("Add how they can spot you.");
+  const answers = {};
+  if (body.answers !== undefined) {
+    if (!body.answers || typeof body.answers !== "object" || Array.isArray(body.answers) || Object.keys(body.answers).length > 3) bad("Up to 3 warm-up answers.");
+    for (const [q, a] of Object.entries(body.answers)) { const ans = text(a, 150, "An answer"); if (ans) answers[text(q, 80, "A question")] = ans; }
+  }
+  return { spot, answers };
+}
+function cleanPlan(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) bad("The plan is missing.");
+  if (typeof p.line !== "string" || !/^[A-Za-z0-9:_-]{1,24}$/.test(p.line)) bad("The train line isn't right.");
+  if (!Number.isInteger(p.at) || p.at < 0 || p.at >= 2880) bad("The meeting time isn't right.");
+  if (p.car !== undefined && p.car !== null && !(Number.isInteger(p.car) && p.car >= 1 && p.car <= 12)) bad("The carriage isn't right.");
+  return { line: p.line, start: text(p.start, 60, "The station"), end: text(p.end, 60, "The station"), at: p.at,
+    car: p.car || null, seat: text(p.seat, 30, "The seat") };
+}
+
+async function planRide(request, env) {
+  const me = await signedIn(request, env), body = await readBody(request), to = personId(body, "to");
+  if (!(await wavesOf(env, me)).matched.some(w => w.id === to)) throw new Problem(403, "You can plan a ride once you've both waved.", "not_matched");
+  if (typeof body.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || body.day < sgToday() || body.day > sgToday(PLAN_DAYS))
+    bad(`Pick a day in the next ${PLAN_DAYS} days.`);
+  const plan = cleanPlan(body.plan), part = cleanPart(body);
+  if (await activeRide(env, me.id, to)) throw new Problem(409, "You already have a ride planned together.", "ride_exists");
+  const t = now();
+  await env.DB.prepare("INSERT INTO rides (id, a_id, b_id, day, plan, a_part, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?)")
+    .bind(randomId(), me.id, to, body.day, JSON.stringify(plan), JSON.stringify(part), t, t).run();
+  return ridesOf(env, me);
+}
+
+async function myRide(env, me, body) {
+  const id = typeof body.id === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(body.id) ? body.id : bad("Which ride?");
+  const r = await env.DB.prepare("SELECT * FROM rides WHERE id = ? AND (a_id = ? OR b_id = ?)").bind(id, me.id, me.id).first();
+  if (!r) throw new Problem(404, "That ride plan isn't there any more.", "no_ride");
+  return r;
+}
+async function acceptRide(request, env) {
+  const me = await signedIn(request, env), body = await readBody(request), r = await myRide(env, me, body);
+  if (r.b_id !== me.id) throw new Problem(403, "Only the person a plan was sent to can accept it.", "not_yours");
+  if (r.status !== "planned") throw new Problem(409, r.status === "cancelled" ? "That plan was cancelled." : "You've already accepted it.", "ride_" + r.status);
+  await env.DB.prepare("UPDATE rides SET status = 'booked', b_part = ?, updated_at = ? WHERE id = ?").bind(JSON.stringify(cleanPart(body)), now(), r.id).run();
+  return ridesOf(env, me);
+}
+async function cancelRide(request, env) {
+  const me = await signedIn(request, env), r = await myRide(env, me, await readBody(request));
+  if (r.status !== "cancelled") await env.DB.prepare("UPDATE rides SET status = 'cancelled', cancelled_by = ?, updated_at = ? WHERE id = ?").bind(me.id, now(), r.id).run();
+  return ridesOf(env, me);
+}
+
+// ---------- messages ----------
+// Before meeting, only these (the app's quick messages and ride-day messages), and only with a ride planned
+export const QUICK_MESSAGES = ["Running late, I'll take the next one", "I'm on the train", "I'm in the carriage now", "Can't make it today",
+  "See you soon!", "I'm on my way", "Running late, 5 min", "I'm here", "Which carriage are you in?", "I see you!"];
+const MESSAGES_PER_HOUR = 60;
+
+async function messagesOf(env, me, after) {
+  const n = /^\d{1,15}$/.test(after || "") ? Number(after) : null;
+  const q = n === null
+    ? env.DB.prepare("SELECT * FROM (SELECT * FROM messages WHERE from_id = ? OR to_id = ? ORDER BY id DESC LIMIT 300) ORDER BY id").bind(me.id, me.id)
+    : env.DB.prepare("SELECT * FROM messages WHERE (from_id = ? OR to_id = ?) AND id > ? ORDER BY id LIMIT 500").bind(me.id, me.id, n);
+  const { results } = await q.all();
+  return { messages: (results || []).map(m => ({ id: m.id, mine: m.from_id === me.id, with: m.from_id === me.id ? m.to_id : m.from_id, text: m.text, at: m.created_at })) };
+}
+
+async function sendMessage(request, env) {
+  const me = await signedIn(request, env), body = await readBody(request), to = personId(body, "to");
+  const msg = text(body.text, 300, "A message");
+  if (!msg) bad("Write a message first.");
+  const ride = await activeRide(env, me.id, to);
+  if (!ride) throw new Problem(403, "You can message someone once you've planned a ride together.", "no_chat");
+  if (!QUICK_MESSAGES.includes(msg)) throw new Problem(403, "Before your first ride you can only send quick messages. Save the talking for the train.", "quick_only");
+  const t = now();
+  const sent = await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE from_id = ? AND created_at > ?").bind(me.id, t - 3600).first("n");
+  if (sent >= MESSAGES_PER_HOUR) throw new Problem(429, "That's a lot of messages. Take a break and try again later.", "too_many_messages");
+  const row = await env.DB.prepare("INSERT INTO messages (from_id, to_id, text, created_at) VALUES (?, ?, ?, ?) RETURNING id").bind(me.id, to, msg, t).first();
+  return { message: { id: row.id, mine: true, with: to, text: msg, at: t } };
 }
 
 // ---------- signing in ----------
