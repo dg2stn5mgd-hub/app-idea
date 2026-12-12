@@ -540,13 +540,13 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
 .s-option { font: inherit; color: var(--fg); display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px 18px; border-radius: 18px; border: 1.5px solid transparent; background: var(--surface); box-shadow: var(--shadow); cursor: pointer;
   transition: transform .3s var(--spring), border-color .2s, background-color .2s; }
 .s-option:active { transform: scale(.97); }
-.s-option[aria-pressed="true"] { border-color: var(--fg); }
+.s-option[aria-pressed="true"] { border-color: var(--accent); }
 .s-opt-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .s-opt-text b { font-weight: 600; font-size: 17px; }
 .s-opt-text span { font-size: 14px; color: var(--muted); }
 .s-radio { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); position: relative; transition: border-color .2s; }
-[aria-pressed="true"] > .s-radio { border-color: var(--fg); }
-[aria-pressed="true"] > .s-radio::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--fg); animation: pop .3s var(--spring); }
+[aria-pressed="true"] > .s-radio { border-color: var(--accent); }
+[aria-pressed="true"] > .s-radio::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent); animation: pop .3s var(--spring); }
 .story-foot { margin-top: auto; padding-top: 10px; }
 .s-big { display: flex; flex-direction: column; align-items: center; margin-top: 18px; }
 .s-big b { font-size: 76px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--fg); }
@@ -829,7 +829,7 @@ const MET = [
     when:"Tue 14 Oct · 1 stop", status:"nosecond" },
 ].map(m => ({ ...m, met: true, from:"Marine Terrace", to:"Katong Park", t:"07:45" }));
 PEOPLE.push(...MET);
-const metList = () => state.account ? [] : state.isNew ? (state.metDemo || []) : MET;
+const metList = () => state.account ? realMet() : state.isNew ? (state.metDemo || []) : MET;
 
 // ~285 more made-up riders spread over every line, so any route has people on it.
 // Generated the same way every time (fixed seed), morning rush 07:15–08:30.
@@ -1686,7 +1686,8 @@ function snapToRoute(nv, xy) {
 const stepAt = nv => { if (nv.sim) return nv.simStep; const i = nv.steps.findIndex(x => nv.prog < x.d1 - (x.kind === "ride" ? 1 : 25)); return i < 0 ? nv.steps.length : i; };
 const navLater = (nv, ms, f) => nv.timers.push(setTimeout(() => { if (state.navi === nv) f(); }, ms));
 // The other person's side, in this demo
-function theySay(nv, text) { (state.chats[nv.withName] ||= []).push({ me: false, text, at: sgNow() }); updateNavUI(); }
+function theySay(nv, text) { if (nv.p && nv.p.real) return;     // a real person types their own messages
+  (state.chats[nv.withName] ||= []).push({ me: false, text, at: sgNow() }); updateNavUI(); }
 const NAV_REPLY = { "I'm here": "Great, coming over!", "I'm on my way": "Same, see you soon", "Running late, 5 min": "No worries, I'll wait",
   "Which carriage are you in?": "", "I see you!": "Haha hi! Coming over", "Can't make it today": "Ah ok, another day then!" };
 const meetWhere = nv => isBus(nv.o.line) ? state.seat.toLowerCase() : `carriage ${Math.min(state.car, lineInfo(nv.o.line).cars)}`;
@@ -1703,8 +1704,9 @@ function notify(title, body) {
 let navStarting = false;
 // The shared part is done: close navigation and go to the private rating
 function rideOver(nv) {
-  const stops = nv.o ? nv.o.stops : 0;
-  Object.assign(state, { planFor: nv.withName, fromMet: false, rideOver: { stops }, fb: { rate: null, again: null, share: null, ctype: "Telegram", handle: "" } });
+  const stops = nv.o ? nv.o.stops : 0, r = state.account && rideToRate(nv.withName);
+  if (r) { markOver(r.id); state.fbRide = r.id; }
+  Object.assign(state, { planFor: nv.withName, fromMet: false, rideOver: { stops }, fb: newFb() });
   stopNav(); go(6);
 }
 function startNav(trip, withName) {
@@ -1843,7 +1845,8 @@ function navPanel(nv) {
       ${chips(["I'm here", "Which carriage are you in?", "I see you!"])}
       <button class="btn" data-navmet>We've met</button>
       <p class="small muted">You both tap this when you find each other. It starts the ride together.</p></div>`;
-    else if (nv.phase === "confirming") meet = `<div class="nav-meet"><span class="label">Almost there</span><p>Waiting for ${esc(p.n)} to tap "We've met" too…</p></div>`;
+    else if (nv.phase === "confirming") meet = `<div class="nav-meet"><span class="label">Almost there</span><p>Waiting for ${esc(p.n)} to tap "We've met" too…</p>
+      ${p.real ? `<button class="back link" data-navtogether>Start the ride anyway</button>` : ""}</div>`;
     else if (nv.phase === "together") {
       const left = nv.pts.filter(x => x.d > nv.prog + 1 && x.d <= nv.partD + 0.01).length;
       const tip = shared(p).length ? `You both like ${shared(p)[0]}. Ask how they got into it.` : `Ask about "${p.bio.split(" · ").pop()}".`;
@@ -2255,7 +2258,7 @@ const screens = {
       + (rest.length > shown.length ? `<button class="btn ghost" data-showall>Show all ${rest.length} people on your ride</button>` : "");
     const others = outsideWindow.slice(0, 5);
     const empty = `<div class="note">Nobody rides with you within ${state.window} minutes yet. ${state.window < 15 ? `<button class="btn ghost small-btn" data-widen>Try 15 minutes</button>` : "Invite a friend who takes your train."}</div>`;
-    const pending = metList().filter(m => metStatus(m).status === "feedback");
+    const pending = metList().filter(m => metStatus(m).status === "feedback" || m.toRate);
     // A heading you tap to open or close: title, how many, and their initials at a glance
     const fold = (key, title, hint, people, body, empty) => {
       const open = state.openSec === key, faces = people.slice(0, 5).map(m => `<span class="face">${esc(m.p.n[0])}</span>`).join("");
@@ -2273,7 +2276,7 @@ const screens = {
     <main class="fade">
       ${next ? `<button class="next-ride" data-ticket><span class="label">Your next ride · ${rideDay()}</span>
         <b>${esc(next.p.n)} · ${fmt(next.o.at)} at ${esc(next.o.start)}</b><span class="small muted">Carriage ${Math.min(state.car, lineInfo(next.o.line).cars)} · tap for details</span></button>` : ""}
-      ${pending.map(m => `<div class="note nudge"><span>You rode with <b>${esc(m.n)}</b> this morning. How did it go?</span>
+      ${pending.map(m => `<div class="note nudge"><span>You rode with <b>${esc(m.n)}</b> ${m.real ? esc(m.dayWord) : "this morning"}. How did it go?</span>
         <button class="btn small-btn" data-feedback="${esc(m.n)}">Rate it</button></div>`).join("")}
       <div>
         ${sameTrip(state, state.commute)
@@ -2375,7 +2378,7 @@ const screens = {
     </main>`;
   },
   6() {
-    const p = riderPool().concat(PEOPLE).find(x => x.n === state.planFor);
+    const p = (state.account && riderByName(state.planFor)) || riderPool().concat(PEOPLE).find(x => x.n === state.planFor);
     const f = state.fb;
     const opt = (key, val, label) => `<button data-fb="${key}" data-val="${val}" aria-pressed="${f[key] === val}">${label}</button>`;
     const showed = f.rate && f.rate !== "noshow";
@@ -2470,11 +2473,14 @@ const screens = {
   },
   8() {
     const list = metList().map(metStatus);
-    const toRate = list.filter(m => m.status === "feedback");
+    const toRate = list.filter(m => m.status === "feedback" || m.toRate);
     const friends = list.filter(m => m.status === "friends");
     const again = list.filter(m => m.status === "again");
-    const past = list.filter(m => ["done", "nosecond", "noshow"].includes(m.status));
-    const PAST = { done: "No second ride planned", nosecond: "No second ride this time", noshow: "Didn't show up" };
+    const past = list.filter(m => ["done", "nosecond", "noshow", "waiting"].includes(m.status));
+    const PAST = { done: "No second ride planned", nosecond: "No second ride this time", noshow: "Didn't show up", waiting: "Waiting for their answers" };
+    // Another ride with someone still on your train; a real person goes to planning, not a made-up request
+    const againBtn = m => !m.real ? `<button class="btn ghost small-btn" data-toast="Ride request sent to ${esc(m.n)}.">Ride again</button>`
+      : m.onTrain && !m.next ? `<button class="btn ghost small-btn" data-plan="${esc(m.n)}">Ride again</button>` : "";
     // One short row per person: who, one line of detail, and at most two buttons
     const row = (m, sub, actions = "", faded = false) => `<div class="person-row${faded ? " faded" : ""}">
       <div class="avatar">${esc(m.n[0])}</div>
@@ -2506,11 +2512,11 @@ const screens = {
         `<button class="btn small-btn" data-tab="4">Find someone on your train</button>`)
         : `<p class="note">Nobody yet. After your first ride with someone, they show up here and you can tell us how it went.</p>`}
       ${state.account && !list.length ? "" : `${fold("friends", "Friends", "You both shared contacts. Chat here or plan another ride.", friends,
-        friends.map(m => row(m, `Telegram <span class="mono">${esc(m.handle)}</span>${m.next ? ` · Next ride ${esc(m.next)}` : ""}`,
-          `${chatBtn(m)}<button class="btn ghost small-btn" data-toast="Ride request sent to ${esc(m.n)}.">Ride again</button>`)).join(""),
+        friends.map(m => row(m, `${esc(m.ctype || "Telegram")} <span class="mono">${esc(m.handle)}</span>${m.next ? ` · Next ride ${esc(m.next)}` : ""}`,
+          `${chatBtn(m)}${againBtn(m)}`)).join(""),
         "When you and someone both share contacts after a ride, they show up here.")}
       ${fold("again", "Riding again", "You both wanted a second ride. See you on the train.", again,
-        again.map(m => row(m, `Next ride: ${esc(m.next)}`, chatBtn(m))).join(""),
+        again.map(m => row(m, m.next ? `Next ride: ${esc(m.next)}` : "Plan your next ride together", chatBtn(m) + (m.real ? againBtn(m) : ""))).join(""),
         "When you and someone both want to ride again, they show up here.")}
       ${fold("past", "Past rides", "Everyone else you've ridden with. Only you can see this.", past,
         past.map(m => row(m, `${esc(m.when)} · ${PAST[m.status]}`, "", true)).join(""),
@@ -2519,6 +2525,7 @@ const screens = {
     </main>`;
   },
   7() {
+    if (state.account) return realResult();
     const p = PEOPLE.find(x => x.n === state.planFor);
     const x = extra(p), f = state.fb;
     if (state.fromMet) state.done[p.n] = { fb: { ...f }, theySayNo: state.theySayNo };
@@ -3103,7 +3110,7 @@ function useAccount(me) {
 function realOnly() {
   if (state.real) return;
   state.real = true;
-  Object.assign(state, { waves: {}, incoming: {}, sentWhen: {}, friends: {}, chats: {}, unread: {}, declined: {}, waveTrip: {}, done: {}, booked: null, metDemo: [], invites: {},
+  Object.assign(state, { waves: {}, incoming: {}, sentWhen: {}, friends: {}, chats: {}, unread: {}, declined: {}, waveTrip: {}, done: {}, booked: null, metDemo: [], invites: {}, metPeople: [], realRides: [],
     spot: stored(SPOT_SAVE) || "", questions: new Set(), answers: {} });     // not the demo person's answers
 }
 // Other students on your train, from the server. It sends only the stretch you'd ride together, never where they get on.
@@ -3122,7 +3129,7 @@ async function loadRiders() {
       return { n, id: r.id, a: r.age, i: r.interests || [], bio: r.bio || "", og: r.og || "", legs: r.legs, real: true };
     });
     calmRender();
-    loadWaves(); loadRides(); loadMessages(true);
+    loadWaves(); loadRides().then(() => loadMessages(true));
   } catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); } }
 }
 // Redraw, unless someone is typing (a redraw would lose what they're typing). While walking to a ride, only the panel.
@@ -3139,7 +3146,11 @@ setInterval(() => {
   else { loadWaves(); loadRides(); loadMessages(); }
 }, 60e3);
 // In a chat or on the way to a ride, check for messages every few seconds
-setInterval(() => { if (state.account && document.visibilityState === "visible" && (state.step === 13 || state.step === 30 || state.step === 5)) loadMessages(); }, 5e3);
+setInterval(() => {
+  if (!state.account || document.visibilityState !== "visible") return;
+  if (state.step === 13 || state.step === 30 || state.step === 5) loadMessages();
+  if ((state.step === 30 && state.navi && state.navi.phase === "confirming") || state.step === 7) loadRides();     // waiting on them
+}, 5e3);
 
 // ---------- Waves with real people (server/accounts.js) ----------
 // The server keeps them by account id; the app shows them by name, using the riders list.
@@ -3172,10 +3183,17 @@ async function loadWaves() {
   } catch (e) {}
 }
 // ---------- Planning a ride with a real match (server/accounts.js, "rides") ----------
-let ridesSeen = null;
-const ridesDone = new Set();     // rides whose "after the ride" step has started on this phone
-const riderById = id => (state.riders || []).find(x => x.id === id);
-const riderByName = n => (state.riders || []).find(x => x.n === n);
+let ridesSeen = null, outcomesSeen = null;
+// Rides that are over on this phone (you reached the end, or skipped ahead), until you've said how it went
+const OVER_SAVE = "carriage-over";
+const ridesOver = () => { try { return JSON.parse(stored(OVER_SAVE) || "[]"); } catch (e) { return []; } };
+const markOver = id => { if (id && !ridesOver().includes(id)) store(OVER_SAVE, JSON.stringify(ridesOver().concat(id).slice(-50))); };
+// People on your train, then people you've ridden with who aren't on it any more
+const knownPeople = () => (state.riders || []).concat(state.metPeople || []);
+const riderById = id => knownPeople().find(x => x.id === id);
+const riderByName = n => knownPeople().find(x => x.n === n);
+// A booked ride that has happened: its day has passed, you've said how it went, or it ended on this phone
+const isOver = r => r.status === "booked" && (r.day < sgDate() || !!r.feedback || ridesOver().includes(r.id));
 const sgDate = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);
 const weekdayOf = date => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(date + "T12:00:00Z").getUTCDay()];
 function dayLabel(date) {
@@ -3196,16 +3214,30 @@ function pickRealDay() {
 // Your plan or booking with this person, if there is one
 function realRideWith(n) {
   const p = riderByName(n), today = sgDate();
-  return p && (state.realRides || []).find(r => r.with === p.id && (r.status === "planned" || r.status === "booked") && r.day >= today && !ridesDone.has(r.id)) || null;
+  return p && (state.realRides || []).find(r => r.with === p.id && (r.status === "planned" || r.status === "booked") && r.day >= today && !isOver(r)) || null;
 }
 const stageRank = { booked: 0, eve: 1, today: 2 };
 function stageFor(date) {
   const diff = Math.round((Date.parse(date) - Date.parse(sgDate())) / 86400e3), hour = new Date(Date.now() + 8 * 3600e3).getUTCHours();
   return diff <= 0 ? "today" : diff === 1 && hour >= 18 ? "eve" : "booked";
 }
-function applyRides(rides, quiet) {
+// The ride you're telling us about: the one just over, else the latest one with them you haven't rated
+function rideToRate(n) {
+  const p = riderByName(n), mine = p ? (state.realRides || []).filter(r => r.with === p.id && r.status === "booked" && !r.feedback) : [];
+  return mine.find(r => r.id === state.fbRide) || mine.filter(isOver).pop() || mine.pop() || null;
+}
+function applyRides(rides, quiet, people) {
   state.realRides = rides;
-  const today = sgDate(), live = rides.filter(r => (r.status === "planned" || r.status === "booked") && r.day >= today && !ridesDone.has(r.id) && riderById(r.with));
+  if (people) {     // people you've ridden with who aren't on your train any more
+    const names = new Set((state.riders || []).map(x => x.n));
+    state.metPeople = Object.entries(people).filter(([id]) => !(state.riders || []).some(x => x.id === id)).map(([id, u]) => {
+      let n = u.name;
+      for (let k = 2; names.has(n); k++) n = `${u.name} (${k})`;
+      names.add(n);
+      return { n, id, a: u.age, i: u.interests || [], bio: u.bio || "", og: u.og || "", real: true, gone: true };
+    });
+  }
+  const today = sgDate(), live = rides.filter(r => (r.status === "planned" || r.status === "booked") && r.day >= today && !isOver(r) && riderById(r.with));
   state.invites = {};
   for (const r of live) {
     const p = riderById(r.with);
@@ -3222,6 +3254,22 @@ function applyRides(rides, quiet) {
     }
   }
   ridesSeen = Object.fromEntries(rides.map(r => [r.id, r.status]));
+  // After a ride: what you both said yes to (nobody is told who said no)
+  if (outcomesSeen && !quiet) {
+    for (const r of rides) {
+      const p = riderById(r.with);
+      if (!p || !r.outcome || outcomesSeen[r.id]) continue;
+      if (r.outcome.friends) toast(`You and ${p.n} are now friends! Their contact is in Met.`);
+      else if (r.outcome.again) toast(`${p.n} wants to ride again too! You can chat now.`);
+    }
+  }
+  outcomesSeen = Object.fromEntries(rides.map(r => [r.id, !!r.outcome]));
+  // Walking to the ride: you both tapped "We've met"
+  const nv = state.navi;
+  if (nv && nv.phase === "confirming" && nv.p.real && rides.some(r => r.with === nv.p.id && r.met && r.met.them && r.status === "booked" && !r.feedback)) {
+    nv.phase = "together"; toast(`You both confirmed. Enjoy the ride with ${nv.p.n}!`);
+    if (state.step === 30) updateNavUI();
+  }
   // The next ride you've planned or accepted is the one on your home screen
   const next = live.find(r => r.planner || r.status === "booked");
   if (next) {
@@ -3233,7 +3281,7 @@ function applyRides(rides, quiet) {
 }
 async function loadRides() {
   if (!state.account || !accountsOn()) return;
-  try { applyRides((await api("GET", "/api/rides")).rides); calmRender(); } catch (e) {}
+  try { const r = await api("GET", "/api/rides"); applyRides(r.rides, false, r.people); calmRender(); } catch (e) {}
 }
 const SPOT_SAVE = "carriage-spot";     // how to spot you, remembered for next time
 const myAnswers = () => Object.fromEntries([...state.questions].filter(q => (state.answers[q] || "").trim()).map(q => [q, state.answers[q].trim()]));
@@ -3286,6 +3334,97 @@ function invitePage(m, r) {
       ${spotAndWarmups(p)}
       <div class="row"><button class="btn ghost" data-declineplan>Can't make it</button><button class="btn" data-acceptplan>Accept plan</button></div>
     </main>`;
+}
+
+// ---------- After the ride (server/accounts.js, "after the ride") ----------
+// People you've ridden with, one row each. What you both said yes to decides where they go.
+function realMet() {
+  const today = sgDate(), byPerson = new Map();
+  for (const r of (state.realRides || []).filter(isOver)) {
+    const p = riderById(r.with);
+    if (!p) continue;
+    if (!byPerson.has(p.id)) byPerson.set(p.id, { p, rides: [] });
+    byPerson.get(p.id).rides.push(r);
+  }
+  return [...byPerson.values()].map(({ p, rides }) => {
+    rides.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+    const last = rides[rides.length - 1], f = last.feedback, o = last.outcome;
+    const friendRide = rides.filter(r => r.outcome && r.outcome.friends).pop();
+    const decided = o ? last : rides.filter(r => r.outcome).pop();     // the latest ride you've both answered for
+    const next = (state.realRides || []).find(r => r.with === p.id && (r.status === "planned" || r.status === "booked") && r.day >= today && !isOver(r));
+    const status = friendRide ? "friends" : decided && decided.outcome.again ? "again" : !f ? "feedback" : !o ? "waiting"
+      : f.rate === "noshow" ? "noshow" : f.again === "yes" || f.share === "yes" ? "nosecond" : "done";
+    const c = friendRide && friendRide.outcome.contact, label = dayLabel(last.day);
+    return { n: p.n, a: p.a, i: p.i, bio: p.bio, real: true, met: true, rideId: last.id, toRate: !f && status !== "feedback",
+      when: `${label} · ${fmt(last.plan.at)} · ${last.plan.start} → ${last.plan.end}`, dayWord: label === "Today" ? "today" : "on " + label,
+      from: last.plan.start, to: last.plan.end, t: fmt(last.plan.at), status, onTrain: !p.gone,
+      handle: c ? c.handle : "", ctype: c ? c.type : "",
+      next: next ? `${dayLabel(next.day)} · ${fmt(next.plan.at)}${next.status === "planned" ? " (waiting to be accepted)" : ""}` : null };
+  });
+}
+// Screen 7 for a real ride: thanks, then what you both said yes to once they've answered too
+function realResult() {
+  const n = state.planFor, p = riderByName(n), r = (state.realRides || []).find(x => x.id === state.fbRide);
+  const page = (body, title, label = "Feedback sent") => `${header(null)}<main class="fade">
+    <div><p class="label">${label}</p><h2>${title}</h2></div>${body}
+    <div class="spacer"></div><button class="btn ghost" data-go="8">See people you've met</button></main>`;
+  if (!p || !r || !r.feedback) return page("", "Thanks for the feedback");
+  const f = r.feedback, o = r.outcome;
+  if (f.rate === "noshow") return page(`<p class="muted">We've noted the missed ride. ${esc(n)} won't get your contact or a second ride from this one.</p>`,
+    `Sorry ${esc(n)} didn't show`, "Missed ride");
+  const asked = [f.again === "yes" && "riding again", f.share === "yes" && "sharing contacts"].filter(Boolean).join(" and ");
+  if (!o) return page(asked
+    ? `<p class="muted">You said yes to ${asked}. As soon as ${esc(n)} answers, you'll see here and in Met what you <b>both</b> said yes to. If they say no, nobody is told who said no.</p>
+       <div class="note">${esc(n)} never sees your rating.</div>`
+    : `<p class="muted">${esc(n)} won't see your answers. We use them to find you better matches.</p>`,
+    asked ? `We'll tell you if ${esc(n)} says yes too` : "Thanks for the feedback");
+  if (!o.again && !o.friends) return page(asked
+    ? `<p class="muted">${esc(n)} didn't pick a second ride or a contact swap. That happens, and it's not about you. Nobody saw what you chose.</p><p class="muted">There are other people on your train.</p>`
+    : `<p class="muted">${esc(n)} won't see your answers. We use them to find you better matches.</p>`,
+    asked ? "No second ride this time" : "Thanks for the feedback", asked ? "You both answered" : "Feedback sent");
+  const blocks = [];
+  if (o.again) blocks.push(`<div class="ticket">
+      <span class="label" style="color:var(--match)">You both want to ride again</span>
+      <span class="big">Same ${vehicle(r.plan.line)}, ${fmt(r.plan.at)} at ${esc(r.plan.start)}</span>
+      <span>Pick a day together. You can chat about anything now.</span>
+      <div class="row">${!p.gone ? `<button class="btn small-btn" data-plan="${esc(n)}">Plan the next ride</button>` : ""}<button class="btn ghost small-btn" data-chat="${esc(n)}">Chat</button></div>
+    </div>`);
+  if (o.friends) blocks.push(`<div class="card">
+      <span class="label">Contacts shared</span>
+      <div class="who"><div class="avatar">${esc(n[0])}</div>
+        <div class="meta"><h3>${esc(n)}</h3><p class="mono">${esc(o.contact.type)} ${esc(o.contact.handle)}</p></div></div>
+      <p class="small muted">${esc(n)} got your ${esc(f.ctype)}: <span class="mono">${esc(f.handle)}</span>. Plan something outside the commute!</p>
+      ${o.again ? "" : `<button class="btn ghost small-btn" data-chat="${esc(n)}">Chat</button>`}
+    </div>`);
+  return page(blocks.join(""), o.friends ? `You and ${esc(n)} are now friends` : "See you on the train", "You both said yes");
+}
+const CONTACT_SAVE = "carriage-contact";     // what you shared last time, filled in for next time
+const newFb = () => {
+  const c = state.account ? (() => { try { return JSON.parse(stored(CONTACT_SAVE) || "null"); } catch (e) { return null; } })() : null;
+  return { rate: null, again: null, share: null, ctype: c ? c.ctype : "Telegram", handle: c ? c.handle : "" };
+};
+async function tapMet() {
+  const nv = state.navi, r = nv && rideToRate(nv.withName);
+  nv.phase = "confirming"; updateNavUI();
+  if (!r) return;
+  try { const { rides } = await api("POST", "/api/rides/met", { id: r.id }); applyRides(rides, true);
+    if (rides.some(x => x.id === r.id && x.met.them) && nv.phase === "confirming") { nv.phase = "together"; toast(`You both confirmed. Enjoy the ride with ${nv.p.n}!`); }
+    updateNavUI();
+  } catch (e) { toast(e.message); }
+}
+async function realFeedback() {
+  const n = state.planFor, r = rideToRate(n), f = state.fb;
+  if (!r) { toast(`We couldn't find your ride with ${n}.`); return; }
+  if (f.rate !== "noshow" && f.share === "yes" && !f.handle.trim()) { toast(`Add your ${f.ctype} so ${n} can find you.`); document.getElementById("handle")?.focus(); return; }
+  try {
+    const { rides } = await api("POST", "/api/rides/feedback", { id: r.id, rate: f.rate, again: f.again || "no", share: f.share || "no", ctype: f.ctype, handle: f.handle.trim() });
+    if (f.share === "yes") store(CONTACT_SAVE, JSON.stringify({ ctype: f.ctype, handle: f.handle.trim() }));
+    markOver(r.id); applyRides(rides, true);
+    outcomesSeen = Object.fromEntries(rides.map(x => [x.id, !!x.outcome]));     // screen 7 shows the result, no toast needed
+    state.fbRide = r.id;
+    if (state.rideOver) state.rideOver = null;
+    go(7);
+  } catch (e) { toast(e.message); loadRides(); }
 }
 
 // ---------- Messages with real people (server/accounts.js, "messages") ----------
@@ -3722,10 +3861,10 @@ app.addEventListener("click", e => {
   else if (d.startride !== undefined) startNav({ ...(tripOf(state.booked.n) || state.commute) }, state.booked.n);
   else if (d.ticket !== undefined) { state.planFor = state.booked.n; state.plan = true; state.fromMet = false; go(5); }
   else if (d.stage === "over") {
-    if (state.booked.id) ridesDone.add(state.booked.id);    // a real ride: don't show it as booked again
+    if (state.booked.id) { markOver(state.booked.id); state.fbRide = state.booked.id; }    // a real ride: don't show it as booked again
     // Prototype: jump straight to the end of the ride and its private rating
     const m = findPerson(state.booked.n);
-    Object.assign(state, { planFor: state.booked.n, fromMet: false, plan: null, rideOver: { stops: m ? m.o.stops : 0 }, fb: { rate: null, again: null, share: null, ctype: "Telegram", handle: "" } });
+    Object.assign(state, { planFor: state.booked.n, fromMet: false, plan: null, rideOver: { stops: m ? m.o.stops : 0 }, fb: newFb() });
     go(6); notify("How was your ride?", `Your ride with ${state.booked.n} is over. Tap to tell us how it went.`);
   }
   else if (d.stage) {
@@ -3745,6 +3884,8 @@ app.addEventListener("click", e => {
     updateNavUI();
     navLater(nv, 1500, () => theySay(nv, reply === "" ? `Carriage ${Math.min(state.car, lineInfo(nv.o.line).cars)}, by the door` : reply || "Ok!"));
   }
+  else if (d.navmet !== undefined && state.navi.p.real) tapMet();
+  else if (d.navtogether !== undefined) { state.navi.phase = "together"; updateNavUI(); }
   else if (d.navmet !== undefined) {
     const nv = state.navi;
     nv.phase = "confirming"; updateNavUI();
@@ -3753,7 +3894,9 @@ app.addEventListener("click", e => {
   else if (d.navsplit !== undefined) { const nv = state.navi; nv.phase = "parted"; notify("How was your ride?", `Your ride with ${nv.p.n} is over. Tap to tell us how it went.`); rideOver(nv); }
   else if (d.navrate !== undefined) {
     state.planFor = state.navi.withName; state.fromMet = false;
-    state.fb = { rate: null, again: null, share: null, ctype: "Telegram", handle: "" };
+    const r = state.account && rideToRate(state.planFor);
+    if (r) { markOver(r.id); state.fbRide = r.id; }
+    state.fb = newFb();
     stopNav(); go(6);
   }
   else if (d.interest) { state.interests.has(d.interest) ? state.interests.delete(d.interest) : state.interests.add(d.interest); render(); }
@@ -3834,7 +3977,9 @@ app.addEventListener("click", e => {
   else if (d.plan) { state.planFor = d.plan; state.plan = null; state.fromMet = false; go(5); }
   else if (d.feedback) {
     state.planFor = d.feedback; state.fromMet = true;
-    state.fb = { rate: null, again: null, share: null, ctype: "Telegram", handle: "" };
+    const m = state.account && metPerson(d.feedback);
+    state.fbRide = m ? m.rideId : null;
+    state.fb = newFb();
     go(6);
   }
   else if (d.q) {
@@ -3844,6 +3989,7 @@ app.addEventListener("click", e => {
     render();
   }
   else if (d.fb) { state.fb[d.fb] = d.val; render(); }
+  else if (d.submit !== undefined && state.account) realFeedback();
   else if (d.submit !== undefined) {
     state.theySayNo = false;
     if (state.rideOver) { state.booked = null; state.rideOver = null; }

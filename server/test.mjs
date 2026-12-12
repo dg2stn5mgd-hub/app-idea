@@ -183,3 +183,6 @@ await import("./test-waves.mjs");
 
 // Ride plans and messages have their own checks
 await import("./test-rides.mjs");
+
+// After the ride (we've met, private feedback, friends, free chat) has its own checks
+await import("./test-after.mjs");
