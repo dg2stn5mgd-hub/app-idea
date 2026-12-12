@@ -33,7 +33,13 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
    - ✅ **Age check tested (12 Dec):** S7790693B (20) was turned away: red "Singpass shows you're not 16 to 18, so you can't join Carriage." and Next stays blocked even after typing a birthday by hand. Known gap while Singpass is optional: reloading the page clears that block, so someone could skip Singpass and type a fake birthday. This closes when Singpass becomes required (production).
    - **Next:** think about making Singpass replace the phone + code steps, and making it required once production is approved.
    - Singpass charges per Myinfo sign-in (Myinfo Standard tier; prices on the portal's Billing page), so it's used once at sign-up, not on every login.
-5. ⬜ Production: mother accepts the services agreement; apply once the design is polished.
+5. ⬜ Production (recommended 12 Dec: start now, not after the redesign; approval "may take up to two weeks").
+   - Mother, in the portal's **Production** view: profile icon (UEN) → **Service Agreement** → review → confirm company details → job title, agreement contact emails, entity address, billing contact (the billing email must be verified) → **I agree**.
+   - Then **+ New App** (Myinfo v5, same settings as staging: name + dob, same redirect URL and JWKS), at least one **verified contact email**, upload the **User Journey** (Singpass's "Myinfo user journey template [Updated Sept 2026].pptx", from docs.developer.singpass.gov.sg → Getting started → User Journey), tick, **Submit app**.
+   - Later edits that need another approval: app name, User Journey, app purpose, scopes. Redirect URL / JWKS (e.g. moving to carriage.sg) and our own visual redesign don't.
+   - **Singpass rule:** "Singpass cannot be the only form-filling or authentication option." Keep a manual route (typing name and birthday) and a non-Singpass way to sign in (phone or email code). So Singpass can't simply be made required: manual sign-ups need another check (e.g. student card reviewed by a person) before they can meet anyone. Decide in the safety plan.
+   - Before submitting: Privacy Policy needs a real contact email and a named Data Protection Officer (reviewers check that users can see what's collected and who it's shared with).
+   - Price per Myinfo check: portal → Billing → Pricing Plan tab (Myinfo Standard tier, since we only take name and date of birth).
 
 ## Cloudflare access for Claude
 - Sessions should run in the Claude environment **app-idea**. It holds a Cloudflare API token as a network secret for `api.cloudflare.com` (Claude never sees it; the proxy adds it), and allows `carriage-live.dg2stn5mgd.workers.dev` (to test the helper), `docs.developer.singpass.gov.sg` and `2816701917-files.gitbook.io` (Singpass docs and their downloads: button assets, test-person list), and `stg-id.singpass.gov.sg` (Singpass staging). Singpass's staging login page is on `login.stg-id.singpass.gov.sg`, which is not allowed.
@@ -54,7 +60,7 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
        - Without Singpass (the Skip button, the claude.ai preview) sign-up stays a demo and saves nothing. Make Singpass required in the testing phase.
        - Not built yet: the "safety record" the Privacy Policy promises (keep the Singpass id of banned people for 12 months); today Delete removes everything.
      - **Next slices:** (2) real matching: other accounts on the same line, direction and time, using the saved legs; (3) waves; (4) chats; (5) reports and blocks; (6) reminders (Web Push). The fake riders stay until (2) works.
-     - Decision for the user: drop the phone number + code steps? Singpass already proves who they are, the server doesn't keep the number, and SMS codes cost money. (Privacy Policy still lists the phone number.)
+     - Phone number + code steps: keep a non-Singpass way to sign in (Singpass's rule, see Production below). Phone codes cost money per SMS; an email code is a cheaper option. Not decided.
    - Safety plan: who reads reports and blocks, how fast, what gets someone banned. Written down (schools and parents will ask).
    - Legal: contact email and a named Data Protection Officer (PDPA) in the Privacy Policy; someone with legal knowledge reviews Terms and Privacy.
    - Real web address and email (e.g. carriage.sg / hello@carriage.sg, registered to CARRIAGE LABS) instead of carriage-eob.pages.dev.
