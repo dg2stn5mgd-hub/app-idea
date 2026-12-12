@@ -6,6 +6,9 @@ Last updated: 12 December 2026. Read this first, then README.md, before doing an
 - Issac, 17, JC student in Singapore (not a coder). Explain things simply, step by step, with screenshots as the main way of working together.
 - His mother, **Tsai Chiung Pei**, owns the business and does anything that needs an adult (her Singpass).
 
+- **How to explain website steps (user, 12 Dec):** spell out every tap, saying exactly where on the screen each button is (e.g. "tap the round red profile icon at the top right, then Billing, then the Pricing plan tab"). Never just "go to Billing → Pricing Plan". Check the real location in the site's own help pages first.
+- **Singpass price (checked 12 Dec on the portal):** Myinfo Standard (non-financial data, like name and date of birth) is free for the first 5,000 completed transactions a month across all apps, then S$0.08 down to S$0.05 each. Myinfo Plus (financial data) is S$0.25 each. Carriage only needs Standard.
+
 ## The app
 - **Carriage**: helps JC1s make friends with schoolmates who take the same MRT to school. Friends only, no dating. **Audience (decided 12 Dec): JC1s at Nanyang JC (NYJC) during orientation only** (around February), when everyone is new and most willing to talk, run together with the orientation group leaders (OGLs). Ages stay 16–18 because some JC1s are retaking the year. The app says "Made for NYJC Orientation", not "official": wait for the school/OGLs to agree before claiming more (and don't use the school crest without permission). The user is asking NYJC friends for tips to make it feel more NYJC; don't invent NYJC details (houses, colours, mascots). The school name lives in one place: `JC_NAME` / `JC_SHORT` at the top of the script. MRT only for now (bus routing built but switched off).
 - Single-file prototype: `prototype/src/carriage.html` → run `python3 prototype/build.py` → test with `NODE_PATH=$(npm root -g) node prototype/test.js`.
