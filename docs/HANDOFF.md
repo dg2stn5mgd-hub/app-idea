@@ -35,6 +35,14 @@ The user runs two Claude chats on this same branch. To avoid clashing:
   - **Still to do, "work on this now carriage" chat:** step 29 "Got your OG code?" after "See you on the train", which calls `POST /api/code`, keeps `state.profile.ogCode` (the 8 letters, no dash) and `state.profile.og`, and shows `state.codeError` if it's set.
   - Privacy Policy: done (lists the OG code).
 
+- **For the "work on this now carriage" chat: getting ready for the two-device test run (asked by the user 12 Dec).** The user will test with one real (Singpass staging) account on their phone and one on their iPad. Real accounts now see real riders and send real waves (`state.account` set = real mode; see "Slice 2" and "Slice 3" below). Please build, in your area:
+  1. **Step 29 "Got your OG code?"** (see the OG codes item above). Test code `TPVA-K7FJ`. Say here when it's live, so codes can be switched to required.
+  2. **Real riders on the cards:** real riders have `p.og` (e.g. "Cosmo OG 3"). Show it on rider cards, and a "Same OG as you" tag when `p.og === state.profile.og`. `p.real` is true for real people.
+  3. **Empty screens for real accounts.** A real account starts with nobody (no made-up riders, waves, chats or met people). Make Rides, Waves, Chats and Met read well when empty, e.g. "Nobody from NYJC on your train yet. Share Carriage with your OG." (Check with `state.account`.)
+  4. **The pretend phone number and SMS code steps (21, 22)** send nothing. On the real website, skip them for now (keep them in the demo). How people sign in without Singpass (Singpass's rule) is still to be decided.
+  5. The redesign, as before.
+  - Not yours, to avoid clashing: chats, planning a ride with a real match, reports and blocks, notifications. The "Singpass setup continuation" chat builds those (UI included), in that order.
+
 ## Singpass setup (in progress)
 1. ✅ Business registered: **CARRIAGE LABS**, sole proprietorship, **UEN 53536748A** (owner: mother).
 2. ✅ Corppass: mother is admin; Issac has a user account; both were given the e-service "Singpass Developer Portal".
