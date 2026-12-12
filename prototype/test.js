@@ -87,7 +87,9 @@ const assert = require('assert');
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
   // A pretend accounts server (the real one is server/accounts.js)
-  const fake = { account: null, sent: [], expireNext: false };
+  const fake = { account: null, sent: [], expireNext: false, theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
+  const waveState = () => { const at = Math.floor(Date.now() / 1000) - 7200, list = set => [...set].map(id => ({ id, at }));
+    return { sent: list(fake.sentTo), matched: list(fake.matched), incoming: list([...fake.theyWaved].filter(id => !fake.sentTo.has(id) && !fake.matched.has(id) && !fake.hidden.has(id))) }; };
   const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
   const meOf = a => ({ id: 'id-1', firstName: a.profile.name, age: 17, dob: dob17, verified: { name: 'WEI TING LEE', by: 'singpass-staging', test: true },
     profile: a.profile, interests: a.interests, prefs: a.prefs, commute: a.commute ? { time: a.commute.time, days: a.commute.days, board: a.commute.board, alight: a.commute.alight, legs: a.commute.legs } : null });
@@ -108,6 +110,13 @@ const assert = require('assert');
     if (route === 'PUT /api/me') { Object.assign(fake.account, body); return say(200, { me: meOf(fake.account) }); }
     if (route === 'POST /api/signout') return say(200, { signedOut: true });
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
+    if (route === 'GET /api/waves') return say(200, waveState());
+    if (route === 'POST /api/waves') {
+      if (fake.theyWaved.has(body.to)) { fake.matched.add(body.to); fake.sentTo.delete(body.to); return say(200, { status: 'matched', ...waveState() }); }
+      fake.sentTo.add(body.to); return say(200, { status: 'sent', ...waveState() });
+    }
+    if (route === 'POST /api/waves/take-back') { fake.sentTo.delete(body.to); return say(200, waveState()); }
+    if (route === 'POST /api/waves/not-now') { fake.hidden.add(body.from); return say(200, waveState()); }
     if (route === 'GET /api/riders') {     // two real students who share the start of your first train: 2 and 25 minutes off
       const l = fake.account.commute.legs[0], k = Math.min(3, l.idx.length);
       const legs = d => [{ line: l.line, idx: l.idx.slice(0, k), times: l.times.slice(0, k).map(t => t + d) }];
@@ -167,6 +176,29 @@ const assert = require('assert');
   const card = await sp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = waveCard(findMatches(state.commute).out[0], ''); return d.textContent.replace(/\s+/g, ' '); });
   assert.match(card, /Bea · Cosmo OG 3, 17 ?Debate club .*2 stops together · from Marine Terrace · around \d\d:\d\d Music/);
   assert.doesNotMatch(card, /undefined|NaN/);
+  // Waves go through the server: Bea (Cosmo OG 3) already waved at you
+  const bea1 = 'Bea · Cosmo OG 3', bea2 = 'Bea · Nexus OG 1';
+  const tap = data => sp.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.getElementById('app').appendChild(b); b.click(); b.remove(); }, data);
+  const toastSays = re => sp.waitForFunction(src => new RegExp(src).test(document.getElementById('toast')?.textContent || ''), re.source);
+  await sp.waitForFunction(n => typeof state !== 'undefined' && /today|yesterday/.test(state.incoming[n] || ''), bea1);
+  assert.deepEqual(await sp.evaluate(() => wavedAtMe().map(m => m.p.n)), [bea1]);
+  await tap({ notnow: bea1 }); await toastSays(/won't be told/);
+  assert.ok(fake.sent.some(x => x.route === 'POST /api/waves/not-now' && x.body.from === 'r1'), '"Not now" is saved');
+  assert.deepEqual(await sp.evaluate(() => wavedAtMe().length), 0);
+  await tap({ wave: bea2 }); await toastSays(/Wave sent/);
+  assert.equal(await sp.evaluate(n => state.waves[n], bea2), 'sent');
+  await tap({ unwave: bea2 }); await toastSays(/taken back/);
+  assert.equal(await sp.evaluate(n => state.waves[n], bea2), undefined);
+  assert.ok(fake.sent.some(x => x.route === 'POST /api/waves/take-back' && x.body.to === 'r2'));
+  await tap({ wave: bea2 }); await toastSays(/Wave sent/);
+  // The other Bea waves back on her phone: the next check finds the match
+  fake.theyWaved.add('r2'); fake.matched.add('r2'); fake.sentTo.delete('r2');
+  await sp.evaluate(() => loadWaves()); await toastSays(/Bea · Nexus OG 1 waved back/);
+  assert.equal(await sp.evaluate(n => state.waves[n], bea2), 'mutual');
+  // Changing your mind about the first Bea: waving back makes a match
+  await tap({ waveback: bea1 }); await toastSays(/You both waved/);
+  assert.equal(await sp.evaluate(n => state.waves[n], bea1), 'mutual');
+  assert.ok(fake.sent.filter(x => x.route.startsWith('POST /api/waves')).every(x => x.auth === 'Bearer tok-1'), 'signed in every time');
   const real = await sp.evaluate(() => { const f = findMatches(state.commute);
     return { out: f.out.map(m => m.p.n), later: f.outsideWindow.map(m => m.p.n), incoming: Object.keys(state.incoming).length, chats: Object.keys(state.chats).length, met: metList().length }; });
   assert.deepEqual(real, { out: ['Bea · Cosmo OG 3'], later: ['Bea · Nexus OG 1'], incoming: 0, chats: 0, met: 0 }, 'two Beas told apart by their OG; no made-up waves, chats or rides');

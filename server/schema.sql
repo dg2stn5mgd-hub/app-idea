@@ -46,6 +46,18 @@ CREATE TABLE IF NOT EXISTS signup_codes (
   created_at  INTEGER NOT NULL
 );
 
+-- Waves: "I'd like to ride with you". Two waves, one each way, make a match. Only between students on the same
+-- train (see /api/riders). A wave nobody answers ends after 7 days. "Not now" is private: the waver is never told.
+CREATE TABLE IF NOT EXISTS waves (
+  from_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  INTEGER NOT NULL,               -- when the wave was sent (seconds since 1970)
+  declined    INTEGER NOT NULL DEFAULT 0,     -- 1 = the person waved at said "Not now"
+  taken_back  INTEGER NOT NULL DEFAULT 0,     -- 1 = the waver took it back (kept, so taking back and waving again can't undo a "Not now")
+  PRIMARY KEY (from_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS waves_to ON waves(to_id);
+
 -- A database made before 12 Dec 2026 also needs these two columns (run once; "duplicate column" means it's done):
 --   ALTER TABLE users ADD COLUMN og TEXT;
 --   ALTER TABLE users ADD COLUMN signup_code TEXT;

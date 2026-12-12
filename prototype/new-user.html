@@ -700,7 +700,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 14:13";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 14:32";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -3065,12 +3065,69 @@ async function loadRiders() {
       used.add(n);
       return { n, id: r.id, a: r.age, i: r.interests || [], bio: r.bio || "", og: r.og || "", legs: r.legs, real: true };
     });
-    const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-    if (!typing) render();
+    calmRender();
+    loadWaves();
   } catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); } }
 }
-// Check again when the app comes back on screen (at most once a minute)
+// Redraw, unless someone is typing (a redraw would lose what they're typing)
+function calmRender() {
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (!typing) render();
+}
+// Check again when the app comes back on screen (at most once a minute), and for new waves every minute while it's open
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ridersAt > 60e3) loadRiders(); });
+setInterval(() => { if (state.account && document.visibilityState === "visible") Date.now() - ridersAt > 300e3 ? loadRiders() : loadWaves(); }, 60e3);
+
+// ---------- Waves with real people (server/accounts.js) ----------
+// The server keeps them by account id; the app shows them by name, using the riders list.
+let wavesSeen = null, waveWrites = 0;
+const sgDay = ms => Date.parse(new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }));
+function agoText(at) {
+  if (Date.now() / 1000 - at < 3600) return "just now";
+  const days = Math.round((sgDay(Date.now()) - sgDay(at * 1000)) / 86400e3);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+}
+function applyWaves(w, quiet) {
+  const name = id => { const r = (state.riders || []).find(x => x.id === id); return r && r.n; };
+  const waves = {}, incoming = {}, sentWhen = {};
+  for (const x of w.sent || []) { const n = name(x.id); if (n) { waves[n] = "sent"; sentWhen[n] = agoText(x.at); } }
+  for (const x of w.matched || []) { const n = name(x.id); if (n) waves[n] = "mutual"; }
+  for (const x of w.incoming || []) { const n = name(x.id); if (n) incoming[n] = agoText(x.at); }
+  if (wavesSeen && !quiet) {     // tell them about anything new since last time
+    for (const x of w.matched || []) if (!wavesSeen.matched.has(x.id) && name(x.id)) toast(`${name(x.id)} waved back! Plan a ride.`);
+    for (const x of w.incoming || []) if (!wavesSeen.incoming.has(x.id) && name(x.id)) toast(`${name(x.id)} waved at you`);
+  }
+  wavesSeen = { matched: new Set((w.matched || []).map(x => x.id)), incoming: new Set((w.incoming || []).map(x => x.id)) };
+  Object.assign(state, { waves, incoming, sentWhen });
+}
+async function loadWaves() {
+  if (!state.account || !accountsOn()) return;
+  const v = waveWrites;
+  try {
+    const w = await api("GET", "/api/waves");
+    if (v === waveWrites) { applyWaves(w); calmRender(); }     // skip it if you waved meanwhile
+  } catch (e) {}
+}
+// Wave, wave back, "Not now" or take back: shown straight away, then saved
+async function realWave(kind, n) {
+  const r = (state.riders || []).find(x => x.n === n);
+  if (!r) return;
+  waveWrites++;
+  if (kind === "wave") { state.waves[n] = "sent"; state.sentWhen[n] = "just now"; }
+  if (kind === "back") state.waves[n] = "mutual";
+  if (kind === "notnow") state.declined[n] = true;
+  if (kind === "takeback") delete state.waves[n];
+  render();
+  try {
+    const path = { wave: "/api/waves", back: "/api/waves", notnow: "/api/waves/not-now", takeback: "/api/waves/take-back" }[kind];
+    const w = await api("POST", path, kind === "notnow" ? { from: r.id } : { to: r.id });
+    waveWrites++;
+    applyWaves(w, true);
+    if (kind === "notnow") state.declined[n] = true;
+    render();
+    toast(w.status === "matched" ? `You both waved. Plan a ride with ${n}.` : kind === "notnow" ? `${n} won't be told.` : kind === "takeback" ? "Wave taken back." : `Wave sent. It's a match if ${n} waves back.`);
+  } catch (e) { waveWrites++; loadWaves(); toast(e.message); }
+}
 // Changes you make in the app (interests, commute, who to meet) are saved to your account a moment later
 function syncAccount() {
   if (!state.account || !accountsOn() || state.step >= 20) return;
@@ -3440,6 +3497,7 @@ app.addEventListener("click", e => {
     stopNav(); go(6);
   }
   else if (d.interest) { state.interests.has(d.interest) ? state.interests.delete(d.interest) : state.interests.add(d.interest); render(); }
+  else if (d.wave && state.account) { rememberTrip(d.wave); realWave("wave", d.wave); }
   else if (d.wave) {
     const n = d.wave; state.waves[n] = "sent"; rememberTrip(n); render();
     setTimeout(() => { state.waves[n] = "mutual"; if (state.step === 4 || state.step === 9) render(); toast(n + " waved back"); }, 1400);
@@ -3502,6 +3560,9 @@ app.addEventListener("click", e => {
   else if (d.mfold) { state.openMet = state.openMet === d.mfold ? null : d.mfold; state.justOpened = d.mfold; render(); }
   else if (d.sec) { state.openSec = state.openSec === d.sec ? null : d.sec; state.justOpened = d.sec; render(); }
   else if (d.showall !== undefined) { state.showAll = true; render(); }
+  else if (d.waveback && state.account) { if (!sameTrip(state, state.commute)) rememberTrip(d.waveback); realWave("back", d.waveback); }
+  else if (d.notnow && state.account) realWave("notnow", d.notnow);
+  else if (d.unwave && state.account) realWave("takeback", d.unwave);
   else if (d.waveback && !sameTrip(state, state.commute)) { rememberTrip(d.waveback); state.waves[d.waveback] = "mutual"; render(); toast("You both waved. Plan a ride with " + d.waveback + "."); }
   else if (d.waveback) { state.waves[d.waveback] = "mutual"; render(); toast("You both waved. Plan a ride with " + d.waveback + "."); }
   else if (d.notnow) { state.declined[d.notnow] = true; render(); toast(d.notnow + " won't be told."); }

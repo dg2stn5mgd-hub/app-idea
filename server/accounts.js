@@ -12,6 +12,10 @@
 //   POST   /api/signout                                                    sign this phone out
 //   DELETE /api/me                                                         delete the account and everything in it
 //   GET    /api/riders                                                     other students who share part of your commute
+//   GET    /api/waves                                                      your waves: sent, waved at you, matched
+//   POST   /api/waves            { to }                                    wave at someone on your train
+//   POST   /api/waves/take-back  { to }                                    take your wave back
+//   POST   /api/waves/not-now    { from }                                  hide someone's wave (they're never told)
 //
 // Everything but /api/code, /api/account and /api/signin needs "Authorization: Bearer <token>".
 //
@@ -45,6 +49,10 @@ export async function handleApi(request, env, url, reply) {
     if (route === "POST /api/signout") return reply(await signOut(request, env), 200, env);
     if (route === "DELETE /api/me") return reply(await deleteMe(request, env), 200, env);
     if (route === "GET /api/riders") return reply(await riders(request, env), 200, env);
+    if (route === "GET /api/waves") return reply(await wavesOf(env, await signedIn(request, env)), 200, env);
+    if (route === "POST /api/waves") return reply(await wave(request, env), 200, env);
+    if (route === "POST /api/waves/take-back") return reply(await takeBack(request, env), 200, env);
+    if (route === "POST /api/waves/not-now") return reply(await notNow(request, env), 200, env);
     throw new Problem(404, "No such address.", "not_found");
   } catch (e) {
     if (e instanceof Problem) return reply({ error: e.message, code: e.code }, e.status, env);
@@ -183,6 +191,7 @@ async function deleteMe(request, env) {
   const user = await signedIn(request, env);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM waves WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
   ]);
   console.log(JSON.stringify({ api: "account_deleted" }));
@@ -199,8 +208,12 @@ const MAX_RIDERS = 100;
 // Only the stretch you'd ride together comes back, with their times: never where they get on or off.
 async function riders(request, env) {
   const me = await signedIn(request, env);
+  if (!parse(me.commute, null)) return { riders: [], why: "no_commute" };
+  return { riders: await ridersFor(env, me) };
+}
+async function ridersFor(env, me) {
   const mine = parse(me.commute, null);
-  if (!mine || !Array.isArray(mine.legs)) return { riders: [], why: "no_commute" };
+  if (!mine || !Array.isArray(mine.legs)) return [];
   const myAge = ageOn(me.dob), myPrefs = agesWanted(parse(me.prefs, {})), mySchool = parse(me.profile, {}).school || "";
   const myDays = new Set(mine.days || []);
   const { results } = await env.DB.prepare(`SELECT id, first_name, dob, profile, interests, prefs, commute, og FROM users
@@ -219,7 +232,7 @@ async function riders(request, env) {
         legs: legs.map(({ line, idx, times }) => ({ line, idx, times })) } });
   }
   found.sort((a, b) => a.gap - b.gap);
-  return { riders: found.slice(0, MAX_RIDERS).map(f => f.rider) };
+  return found.slice(0, MAX_RIDERS).map(f => f.rider);
 }
 
 // The parts of their legs that run with one of yours: same line, same way, 2 or more stops in common
@@ -245,6 +258,58 @@ const agesWanted = p => ({
   minAge: Number.isInteger(p.minAge) ? p.minAge : AGE_MIN,
   maxAge: Number.isInteger(p.maxAge) ? p.maxAge : AGE_MAX,
 });
+
+// ---------- waves ----------
+const WAVE_DAYS = 7, WAVES_PER_DAY = 30;
+
+// Your waves, worked out from both directions: a match is two waves sent within WAVE_DAYS of each other
+// (and then it stays); a wave nobody answers ends after WAVE_DAYS; a wave you said "Not now" to isn't listed.
+async function wavesOf(env, me) {
+  const t = now(), week = WAVE_DAYS * 86400;
+  const { results } = await env.DB.prepare("SELECT from_id, to_id, created_at, declined FROM waves WHERE (from_id = ? OR to_id = ?) AND taken_back = 0")
+    .bind(me.id, me.id).all();
+  const out = {}, inc = {};
+  for (const w of results || []) (w.from_id === me.id ? out : inc)[w.from_id === me.id ? w.to_id : w.from_id] = w;
+  const sent = [], incoming = [], matched = [];
+  for (const id of new Set([...Object.keys(out), ...Object.keys(inc)])) {
+    const a = out[id], b = inc[id];
+    if (a && b && Math.abs(a.created_at - b.created_at) <= week) matched.push({ id, at: Math.max(a.created_at, b.created_at) });
+    else if (a && a.created_at > t - week) sent.push({ id, at: a.created_at });
+    else if (b && !b.declined && b.created_at > t - week) incoming.push({ id, at: b.created_at });
+  }
+  const newest = (x, y) => y.at - x.at;
+  return { sent: sent.sort(newest), incoming: incoming.sort(newest), matched: matched.sort(newest) };
+}
+
+const personId = (body, key) => typeof body[key] === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(body[key]) ? body[key]
+  : bad("Who is this for?");
+
+async function wave(request, env) {
+  const me = await signedIn(request, env), to = personId(await readBody(request), "to"), t = now(), week = WAVE_DAYS * 86400;
+  if (!(await ridersFor(env, me)).some(r => r.id === to)) throw new Problem(404, "You can only wave at people on your train.", "not_rider");
+  const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM waves WHERE from_id = ? AND created_at > ?").bind(me.id, t - 86400).first("n");
+  if (today >= WAVES_PER_DAY) throw new Problem(429, "That's a lot of waves for one day. Try again tomorrow.", "too_many_waves");
+  // Waving again: an old wave that ended starts fresh; one taken back this week comes back as it was (a "Not now" stays)
+  await env.DB.prepare(`INSERT INTO waves (from_id, to_id, created_at) VALUES (?, ?, ?)
+      ON CONFLICT(from_id, to_id) DO UPDATE SET taken_back = 0,
+        declined = CASE WHEN waves.created_at <= ? THEN 0 ELSE waves.declined END,
+        created_at = CASE WHEN waves.created_at <= ? THEN excluded.created_at ELSE waves.created_at END`)
+    .bind(me.id, to, t, t - week, t - week).run();
+  const waves = await wavesOf(env, me);
+  return { status: waves.matched.some(w => w.id === to) ? "matched" : "sent", ...waves };
+}
+
+async function takeBack(request, env) {
+  const me = await signedIn(request, env), to = personId(await readBody(request), "to");
+  await env.DB.prepare("UPDATE waves SET taken_back = 1 WHERE from_id = ? AND to_id = ?").bind(me.id, to).run();
+  return wavesOf(env, me);
+}
+
+async function notNow(request, env) {
+  const me = await signedIn(request, env), from = personId(await readBody(request), "from");
+  await env.DB.prepare("UPDATE waves SET declined = 1 WHERE from_id = ? AND to_id = ?").bind(from, me.id).run();
+  return wavesOf(env, me);
+}
 
 // ---------- signing in ----------
 

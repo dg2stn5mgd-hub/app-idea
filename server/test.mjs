@@ -177,3 +177,6 @@ await import("./test-accounts.mjs");
 
 // Matching (who is on your train) has its own checks
 await import("./test-riders.mjs");
+
+// Waves have their own checks
+await import("./test-waves.mjs");

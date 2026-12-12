@@ -116,6 +116,15 @@ Accounts live in a Cloudflare D1 database named **carriage** (made 12 Dec 2026, 
 
 Test people (Singpass staging) only see test people. Each rider comes back with first name, age, bio, interests, OG and **only the stretch you'd share**, with their times there: never where they get on or off, their full name, birthday or gender. In the app, a real account sees only these real students; the demo (Skip, or no account) keeps its made-up riders.
 
+### Waves
+
+A wave says "I'd like to ride with you". Two waves, one each way, make a match. Kept in the `waves` table.
+- You can only wave at someone in your `/api/riders` list, at most 30 waves a day.
+- A wave nobody answers ends after 7 days. A match (two waves within 7 days of each other) stays.
+- **Not now** hides a wave from you. The waver is never told, and taking the wave back and sending it again doesn't bring it back (it can after the 7 days are up).
+- Deleting an account deletes its waves too.
+- The app checks for new waves when it opens, every minute while it's on screen, and after each wave you send. (Notifications when the app is closed come later, with Web Push.)
+
 ### OG sign-up codes
 
 Each orientation group (OG) gets a code from its OGL. Singpass proves the student's age; the code shows they're at the school. The code's OG and school are saved with the account, and the school can't be changed from the phone afterwards.
@@ -146,6 +155,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
 | `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
 | `GET /api/riders` | Other students on your train (needs the sign-in token): only the stretch you'd ride together |
+| `GET /api/waves`, `POST /api/waves` | Your waves (sent, waved at you, matched); wave at someone on your train. Also `/api/waves/take-back` and `/api/waves/not-now` |
 | `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
