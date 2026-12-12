@@ -90,6 +90,36 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_to ON messages(to_id, id);
 CREATE INDEX IF NOT EXISTS messages_from ON messages(from_id, id);
 
+-- Blocks. Either way round, the two never see each other again (riders, waves, rides, messages).
+CREATE TABLE IF NOT EXISTS blocks (
+  from_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- who blocked
+  to_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- who was blocked
+  created_at  INTEGER NOT NULL,
+  PRIMARY KEY (from_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS blocks_to ON blocks(to_id);
+
+-- Reports, for Carriage's team to look at. Kept after either account is deleted (no link to the users table), as the
+-- safety record the privacy policy describes: up to 12 months after someone leaves.
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id     TEXT NOT NULL,              -- who reported (account id, Singpass ID and name at the time)
+  from_sub    TEXT NOT NULL,
+  from_name   TEXT NOT NULL,
+  about_id    TEXT NOT NULL,              -- who they reported
+  about_sub   TEXT NOT NULL,
+  about_name  TEXT NOT NULL,
+  reason      TEXT NOT NULL,
+  details     TEXT NOT NULL DEFAULT '',
+  messages    TEXT,                       -- JSON: their last 20 messages together
+  status      TEXT NOT NULL DEFAULT 'open',   -- open | done (set by the team)
+  notes       TEXT,                       -- the team's notes
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reports_open ON reports(status, created_at);
+CREATE INDEX IF NOT EXISTS reports_from ON reports(from_id, created_at);
+CREATE INDEX IF NOT EXISTS reports_about ON reports(about_sub);
+
 -- A database made before 12 Dec 2026 also needs these two columns (run once; "duplicate column" means it's done):
 --   ALTER TABLE users ADD COLUMN og TEXT;
 --   ALTER TABLE users ADD COLUMN signup_code TEXT;

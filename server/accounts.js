@@ -24,6 +24,8 @@
 //   POST   /api/rides/feedback   { id, rate, again, share, ctype, handle } your private answers after the ride
 //   GET    /api/messages?after=N                                           your messages (after message N)
 //   POST   /api/messages         { to, text }                              send a message
+//   POST   /api/blocks           { to }                                    block someone: you never see each other again
+//   POST   /api/reports          { about, reason, details }                report someone to Carriage (and block them)
 //
 // Everything but /api/code, /api/account and /api/signin needs "Authorization: Bearer <token>".
 //
@@ -69,6 +71,8 @@ export async function handleApi(request, env, url, reply) {
     if (route === "POST /api/rides/feedback") return reply(await rideFeedback(request, env), 200, env);
     if (route === "GET /api/messages") return reply(await messagesOf(env, await signedIn(request, env), url.searchParams.get("after")), 200, env);
     if (route === "POST /api/messages") return reply(await sendMessage(request, env), 200, env);
+    if (route === "POST /api/blocks") return reply(await blockRoute(request, env), 200, env);
+    if (route === "POST /api/reports") return reply(await report(request, env), 200, env);
     throw new Problem(404, "No such address.", "not_found");
   } catch (e) {
     if (e instanceof Problem) return reply({ error: e.message, code: e.code }, e.status, env);
@@ -210,6 +214,8 @@ async function deleteMe(request, env) {
     env.DB.prepare("DELETE FROM waves WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
     env.DB.prepare("DELETE FROM messages WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
     env.DB.prepare("DELETE FROM rides WHERE a_id = ? OR b_id = ?").bind(user.id, user.id),
+    env.DB.prepare("DELETE FROM blocks WHERE from_id = ? OR to_id = ?").bind(user.id, user.id),
+    // Reports stay (they hold no link to the account): the safety record in the privacy policy
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
   ]);
   console.log(JSON.stringify({ api: "account_deleted" }));
@@ -236,8 +242,9 @@ async function ridersFor(env, me) {
   const myDays = new Set(mine.days || []);
   const { results } = await env.DB.prepare(`SELECT id, first_name, dob, profile, interests, prefs, commute, og FROM users
       WHERE src = ? AND id != ? AND commute IS NOT NULL`).bind(me.src, me.id).all();
-  const found = [];
+  const found = [], hidden = await blockedWith(env, me.id);
   for (const u of results || []) {
+    if (hidden.has(u.id)) continue;
     const c = parse(u.commute, null), profile = parse(u.profile, {}), age = ageOn(u.dob), theirPrefs = agesWanted(parse(u.prefs, {}));
     if (!c || !Array.isArray(c.legs) || age === null) continue;
     if ((profile.school || "") !== mySchool) continue;
@@ -339,7 +346,8 @@ const ACTIVE = "status IN ('planned', 'booked') AND day >= ?";
 async function ridesOf(env, me) {
   const { results } = await env.DB.prepare("SELECT * FROM rides WHERE (a_id = ? OR b_id = ?) AND (day >= ? OR status = 'booked') ORDER BY day, created_at")
     .bind(me.id, me.id, sgToday(-7)).all();
-  const rides = (results || []).map(r => {
+  const hidden = await blockedWith(env, me.id);
+  const rides = (results || []).filter(r => !hidden.has(r.a_id === me.id ? r.b_id : r.a_id)).map(r => {
     const planner = r.a_id === me.id, myFb = parse(planner ? r.a_fb : r.b_fb, null), theirFb = parse(planner ? r.b_fb : r.a_fb, null);
     return { id: r.id, with: planner ? r.b_id : r.a_id, planner, day: r.day, plan: parse(r.plan, {}), status: r.status,
       cancelledBy: r.cancelled_by ? (r.cancelled_by === me.id ? "me" : "them") : null,
@@ -467,14 +475,15 @@ async function messagesOf(env, me, after) {
   const q = n === null
     ? env.DB.prepare("SELECT * FROM (SELECT * FROM messages WHERE from_id = ? OR to_id = ? ORDER BY id DESC LIMIT 300) ORDER BY id").bind(me.id, me.id)
     : env.DB.prepare("SELECT * FROM messages WHERE (from_id = ? OR to_id = ?) AND id > ? ORDER BY id LIMIT 500").bind(me.id, me.id, n);
-  const { results } = await q.all();
-  return { messages: (results || []).map(m => ({ id: m.id, mine: m.from_id === me.id, with: m.from_id === me.id ? m.to_id : m.from_id, text: m.text, at: m.created_at })) };
+  const { results } = await q.all(), hidden = await blockedWith(env, me.id);
+  return { messages: (results || []).filter(m => !hidden.has(m.from_id === me.id ? m.to_id : m.from_id)).map(m => ({ id: m.id, mine: m.from_id === me.id, with: m.from_id === me.id ? m.to_id : m.from_id, text: m.text, at: m.created_at })) };
 }
 
 async function sendMessage(request, env) {
   const me = await signedIn(request, env), body = await readBody(request), to = personId(body, "to");
   const msg = text(body.text, 300, "A message");
   if (!msg) bad("Write a message first.");
+  if ((await blockedWith(env, me.id)).has(to)) throw new Problem(403, "You can't message this person.", "no_chat");
   if (!(await canChatFreely(env, me.id, to))) {
     if (!(await activeRide(env, me.id, to))) throw new Problem(403, "You can message someone once you've planned a ride together.", "no_chat");
     if (!QUICK_MESSAGES.includes(msg)) throw new Problem(403, "Before your first ride you can only send quick messages. Save the talking for the train.", "quick_only");
@@ -552,6 +561,56 @@ async function readBody(request) {
 }
 
 const bad = (what) => { throw new Problem(400, what, "invalid"); };
+// ---------- blocks and reports ----------
+// A block works both ways and can't be undone: neither of you sees the other on Rides, in waves, rides or chats again.
+// Their waves go, and any ride you'd planned is cancelled.
+async function blockedWith(env, id) {
+  const { results } = await env.DB.prepare("SELECT to_id AS id FROM blocks WHERE from_id = ? UNION SELECT from_id AS id FROM blocks WHERE to_id = ?").bind(id, id).all();
+  return new Set((results || []).map(r => r.id));
+}
+async function someoneElse(env, me, id) {
+  const them = id !== me.id && await env.DB.prepare("SELECT id, sub, legal_name, first_name FROM users WHERE id = ? AND src = ?").bind(id, me.src).first();
+  if (!them) throw new Problem(404, "We couldn't find that person.", "not_found");
+  return them;
+}
+function blockSteps(env, me, them) {
+  const t = now();
+  return [
+    env.DB.prepare("INSERT INTO blocks (from_id, to_id, created_at) VALUES (?, ?, ?) ON CONFLICT(from_id, to_id) DO NOTHING").bind(me.id, them.id, t),
+    env.DB.prepare("DELETE FROM waves WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)").bind(me.id, them.id, them.id, me.id),
+    env.DB.prepare(`UPDATE rides SET status = 'cancelled', cancelled_by = ?, updated_at = ? WHERE ((a_id = ? AND b_id = ?) OR (a_id = ? AND b_id = ?)) AND ${ACTIVE}`)
+      .bind(me.id, t, me.id, them.id, them.id, me.id, sgToday()),
+  ];
+}
+async function blockRoute(request, env) {
+  const me = await signedIn(request, env), them = await someoneElse(env, me, personId(await readBody(request), "to"));
+  await env.DB.batch(blockSteps(env, me, them));
+  return { blocked: true };
+}
+// A report goes to Carriage's team (read in the Cloudflare dashboard: see server/README.md), with your last messages
+// together so they can see what happened. Reporting someone also blocks them.
+export const REPORT_REASONS = ["Made me uncomfortable", "Rude or mean", "Asked for personal details", "Not who they said they were", "Didn't show up", "Something else"];
+const REPORTS_PER_DAY = 10;
+async function report(request, env) {
+  const me = await signedIn(request, env), body = await readBody(request), them = await someoneElse(env, me, personId(body, "about"));
+  const reason = REPORT_REASONS.includes(body.reason) ? body.reason : bad("Pick what happened.");
+  const details = text(body.details, 500, "What happened");
+  if (reason === "Something else" && !details) bad("Tell us what happened.");
+  const t = now(), recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE from_id = ? AND created_at > ?").bind(me.id, t - 86400).first();
+  if (recent && recent.n >= REPORTS_PER_DAY) throw new Problem(429, "You've sent a lot of reports today. Email carriagelabs@gmail.com and we'll help.", "too_many_reports");
+  const { results } = await env.DB.prepare("SELECT from_id, text, created_at FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id DESC LIMIT 20")
+    .bind(me.id, them.id, them.id, me.id).all();
+  const chat = (results || []).reverse().map(m => ({ by: m.from_id === me.id ? "reporter" : "reported", text: m.text, at: m.created_at }));
+  const who = u => `${u.legal_name} (${u.first_name})`;
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO reports (from_id, from_sub, from_name, about_id, about_sub, about_name, reason, details, messages, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(me.id, me.sub, who(me), them.id, them.sub, who(them), reason, details, JSON.stringify(chat), t),
+    ...blockSteps(env, me, them),
+  ]);
+  console.log(JSON.stringify({ api: "report" }));
+  return { reported: true, blocked: true };
+}
+
 function text(v, max, what) {
   if (v === undefined || v === null) return "";
   if (typeof v !== "string") bad(`${what} should be text.`);

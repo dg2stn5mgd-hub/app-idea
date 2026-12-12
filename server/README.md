@@ -131,6 +131,24 @@ A wave says "I'd like to ride with you". Two waves, one each way, make a match. 
 - Before you've met, the only messages are the app's quick ones ("I'm on the train", "Running late, 5 min"…, the list is `QUICK_MESSAGES` in accounts.js), and only while you have a ride planned (until the day after it). At most 60 messages an hour.
 - Deleting an account deletes its rides and messages too.
 
+### After the ride
+
+- On the platform, both tap "We've met" (`POST /api/rides/met`); the other person's phone sees it and the ride starts.
+- After the ride, each says privately how it went, whether to ride again and whether to share a contact (`POST /api/rides/feedback`, saved in the ride's `a_fb` / `b_fb`). Nobody ever sees the other's rating.
+- Once both have answered, each sees only what they **both** said yes to: riding again, and being friends (each gets the other's Telegram, Instagram or phone). If one said no, neither is told who. A no-show means no second ride and no contacts.
+- People who both wanted to ride again or be friends can then chat freely. Booked rides stay listed, so "People you've met" keeps them.
+- Real accounts can only answer once the ride day has come. Test accounts (Singpass staging) can answer straight away, so the app's "Prototype: skip ahead" buttons work in a test run.
+
+### Blocks and reports
+
+- **Block** (`POST /api/blocks`): works both ways and can't be undone. Neither person sees the other again on Rides, in waves, rides or chats; their waves are deleted and any planned ride is cancelled. The other person isn't told.
+- **Report** (`POST /api/reports`): a reason (`REPORT_REASONS` in accounts.js), optional details (needed for "Something else"), and the pair's last 20 messages are saved in the `reports` table. Reporting also blocks. At most 10 reports a day each.
+- Reports have no link to the users table, so they stay after either account is deleted: the safety record in the privacy policy (Singpass ID and name at the time).
+- **Looking at reports.** Cloudflare dashboard → Storage & databases → D1 → `carriage` → Console, then run:
+  `SELECT id, datetime(created_at, 'unixepoch', '+8 hours') AS sg_time, from_name, about_name, reason, details, messages FROM reports WHERE status = 'open' ORDER BY id;`
+  When you've dealt with one: `UPDATE reports SET status = 'done', notes = 'what we did' WHERE id = 1;`
+  Every report the same person got: `SELECT * FROM reports WHERE about_sub = (SELECT about_sub FROM reports WHERE id = 1);`
+
 ### OG sign-up codes
 
 Each orientation group (OG) gets a code from its OGL. Singpass proves the student's age; the code shows they're at the school. The code's OG and school are saved with the account, and the school can't be changed from the phone afterwards.
@@ -164,6 +182,8 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `GET /api/waves`, `POST /api/waves` | Your waves (sent, waved at you, matched); wave at someone on your train. Also `/api/waves/take-back` and `/api/waves/not-now` |
 | `GET /api/rides`, `POST /api/rides` | Your ride plans; plan one with a match. Also `/api/rides/accept` and `/api/rides/cancel` |
 | `GET /api/messages?after=N`, `POST /api/messages` | Your messages; send one (quick messages only before you've met) |
+| `POST /api/rides/met`, `POST /api/rides/feedback` | "We've met" on the platform; your private answers after the ride |
+| `POST /api/blocks`, `POST /api/reports` | Block someone; report someone to Carriage (and block them) |
 | `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |

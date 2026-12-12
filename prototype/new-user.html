@@ -115,12 +115,13 @@ p { margin: 0; }
 .mono { font-size: 14px; font-variant-numeric: tabular-nums; }
 .label { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 500; }
 .field { display: flex; flex-direction: column; gap: 8px; }
-select, input[type="time"], input[type="text"], input[type="tel"], input[type="date"] {
+select, textarea, input[type="time"], input[type="text"], input[type="tel"], input[type="date"] {
   font: inherit; color: var(--fg); background: var(--surface); appearance: none; -webkit-appearance: none;
   border: 0; border-radius: 14px; padding: 13px 14px; width: 100%; min-height: 48px; box-shadow: var(--shadow);
   transition: box-shadow .2s var(--ease);
 }
-input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+textarea { resize: vertical; min-height: 96px; line-height: 1.4; }
+input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
 .btn {
@@ -708,7 +709,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 15:13";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 15:27";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -1868,7 +1869,8 @@ function navPanel(nv) {
       <p><b>How to spot them:</b> ${esc(extra(p).spot)}</p>${thread}
       ${chips(["I'm here", "Which carriage are you in?", "I see you!"])}
       <button class="btn" data-navmet>We've met</button>
-      <p class="small muted">You both tap this when you find each other. It starts the ride together.</p></div>`;
+      <p class="small muted">You both tap this when you find each other. It starts the ride together.</p>
+      <button class="back link" data-safety="${esc(p.n)}">Report or block</button></div>`;
     else if (nv.phase === "confirming") meet = `<div class="nav-meet"><span class="label">Almost there</span><p>Waiting for ${esc(p.n)} to tap "We've met" too…</p>
       ${p.real ? `<button class="back link" data-navtogether>Start the ride anyway</button>` : ""}</div>`;
     else if (nv.phase === "together") {
@@ -1877,7 +1879,7 @@ function navPanel(nv) {
       meet = `<div class="nav-meet together"><span class="label">Riding with ${esc(p.n)}</span>
         <p><b>${left} stop${left === 1 ? "" : "s"}</b> together left, to ${esc(nv.o.end)}. ${esc(tip)}</p>
         <p class="small muted">Carriage ends the ride by itself when one of you gets off.</p>
-        <button class="back link" data-navsplit>We've gone separate ways</button></div>`;
+        <div class="row"><button class="back link" data-navsplit>We've gone separate ways</button><button class="back link" data-safety="${esc(p.n)}">Report or block</button></div></div>`;
     } else if (nv.phase === "parted" || nv.phase === "arrived" && nv.arrivedFrom !== "go") meet = `<div class="nav-meet together"><span class="label">Ride over</span>
       <p>How was your ride with ${esc(p.n)}? It's private: they never see your answer.</p>${thread}
       <button class="btn" data-navrate>Tell us how it went</button></div>`;
@@ -2376,7 +2378,7 @@ const screens = {
         </div>
         <div class="row">
           ${real ? `<button class="btn ghost" data-cancelplan>Cancel plan</button>` : `<button class="btn ghost" data-toast="Plan cancelled. ${esc(p.n)} has been told.">Cancel plan</button>`}
-          <button class="btn ghost" data-toast="Report sent. ${esc(p.n)} can no longer see you.">Block or report</button>
+          <button class="btn ghost" data-safety="${esc(p.n)}">Block or report</button>
         </div>
       </main>`;
     }
@@ -2415,7 +2417,7 @@ const screens = {
       <div class="rating">
         ${opt("rate", "great", "Great")}${opt("rate", "okay", "Okay")}${opt("rate", "meh", "Not for me")}${opt("rate", "noshow", "They didn't show up")}
       </div>
-      ${f.rate === "meh" ? `<div class="note">Did ${esc(p.n)} do anything that made you uncomfortable? <button class="back" data-toast="Report sent. Our team will look at it, and ${esc(p.n)} can no longer see you." style="color:var(--accent);font-weight:600">Report it</button></div>` : ""}
+      ${f.rate === "meh" ? `<div class="note">Did ${esc(p.n)} do anything that made you uncomfortable? <button class="back" data-safety="${esc(p.n)}" style="color:var(--accent);font-weight:600">Report it</button></div>` : ""}
       ${showed ? `
       <div class="field"><span class="label">Ride together again?</span>
         <div class="seg">${opt("again", "yes", "Yes")}${opt("again", "no", "No thanks")}</div>
@@ -2543,7 +2545,7 @@ const screens = {
         again.map(m => row(m, m.next ? `Next ride: ${esc(m.next)}` : "Plan your next ride together", chatBtn(m) + (m.real ? againBtn(m) : ""))).join(""),
         "When you and someone both want to ride again, they show up here.")}
       ${fold("past", "Past rides", "Everyone else you've ridden with. Only you can see this.", past,
-        past.map(m => row(m, `${esc(m.when)} · ${PAST[m.status]}`, "", true)).join(""),
+        past.map(m => row(m, `${esc(m.when)} · ${PAST[m.status]}`, `<button class="btn ghost small-btn" data-safety="${esc(m.n)}">Report</button>`, true)).join(""),
         "Nothing here yet.")}`}
       <div class="note">Only you can see this list. Ratings stay private, and people who said no are never named as the ones who said no.</div>
     </main>`;
@@ -3355,6 +3357,7 @@ function invitePage(m, r) {
         <div class="qa">${qa.map(([q, a]) => `<div><p class="small muted">${esc(q)}</p><p>${esc(a)}</p></div>`).join("")}</div></div>` : ""}
       ${spotAndWarmups(p)}
       <div class="row"><button class="btn ghost" data-declineplan>Can't make it</button><button class="btn" data-acceptplan>Accept plan</button></div>
+      <button class="back link" data-safety="${esc(p.n)}">Report or block ${esc(p.n)}</button>
     </main>`;
 }
 
@@ -3796,7 +3799,8 @@ Object.assign(screens, {
       return `${header(12)}<main class="fade">
         <div class="who"><div class="avatar">${esc(n[0])}</div><div class="meta"><h2>${esc(n)}</h2></div></div>
         <p class="muted">You haven't planned a ride with ${esc(n)} yet. Plan one first: there's no chat before you meet, so you'll have plenty to talk about on the train.</p>
-        ${m ? `<button class="btn" data-plan="${esc(n)}">Plan a ride with ${esc(n)}</button>` : ""}</main>`;
+        ${m ? `<button class="btn" data-plan="${esc(n)}">Plan a ride with ${esc(n)}</button>` : ""}
+        <button class="back link" data-safety="${esc(n)}">Report or block ${esc(n)}</button></main>`;
     }
     let lastDay = null;
     const thread = (state.chats[n] || []).map(x => {
@@ -3818,10 +3822,59 @@ Object.assign(screens, {
     <main class="fade chat-screen">
       <div id="thread" class="thread">${thread}</div>
       ${composer}
-      <p class="small muted">Never share your home address or school timetable. <button class="back" data-toast="Report sent. Our team will look at it." style="color:var(--accent);font-weight:600">Report</button></p>
+      <p class="small muted">Never share your home address or school timetable. <button class="back" data-safety="${esc(n)}" style="color:var(--accent);font-weight:600">Report or block</button></p>
     </main>`;
   },
 });
+
+// ---------- Report or block someone (server/accounts.js, "blocks and reports") ----------
+const REPORT_REASONS = ["Made me uncomfortable", "Rude or mean", "Asked for personal details", "Not who they said they were", "Didn't show up", "Something else"];
+function openSafety(n) { state.report = { n, reason: null, details: "", back: state.step === 30 ? 0 : state.step, sure: false }; go(15); }
+Object.assign(screens, {
+  15() {
+    const r = state.report, n = esc(r.n);
+    return `${header(r.back)}
+    <main class="fade">
+      <div><p class="label">Report or block</p><h2>${n}</h2></div>
+      <div class="field"><span class="label">What happened?</span>
+        <div class="chips">${REPORT_REASONS.map(x => `<button class="chip" data-reason="${esc(x)}" aria-pressed="${r.reason === x}">${esc(x)}</button>`).join("")}</div>
+        <textarea id="rdetails" data-keep="rdetails" maxlength="500" rows="4" aria-label="What happened"
+          placeholder="${r.reason === "Something else" ? "Tell us what happened" : "Anything else we should know? (optional)"}">${esc(r.details)}</textarea>
+      </div>
+      <p class="small muted">Your report goes to the Carriage team, with your recent messages with ${n} so we can see what happened. ${n} isn't told who reported them. Reporting also blocks them.</p>
+      <button class="btn" data-report ${r.reason ? "" : "disabled"}>Report and block ${n}</button>
+      <div class="field"><span class="label">Or just block</span>
+        <p class="small muted">You'll never see each other on Carriage again: not on Rides, in waves, rides or chats. Any ride you planned together is cancelled. This can't be undone.</p>
+        <button class="btn ghost" data-block>${r.sure ? `Yes, block ${n}` : `Block ${n}`}</button>
+      </div>
+      <div class="note">If you're ever in danger, call the police on <b>999</b>, or find MRT staff.</div>
+    </main>`;
+  },
+});
+// Gone from this phone straight away; the server hides them both ways from now on
+function forgetPerson(p) {
+  state.riders = (state.riders || []).filter(x => x.id !== p.id);
+  state.metPeople = (state.metPeople || []).filter(x => x.id !== p.id);
+  state.realRides = (state.realRides || []).filter(r => r.with !== p.id);
+  for (const k of ["waves", "incoming", "sentWhen", "chats", "unread", "invites", "waveTrip", "friends"]) if (state[k]) delete state[k][p.n];
+  if (state.booked && state.booked.n === p.n) state.booked = null;
+  if (state.chatWith === p.n) state.chatWith = null;
+  if (state.planFor === p.n) { state.planFor = null; state.plan = null; }
+}
+async function sendSafety(reporting) {
+  const r = state.report, details = r.details.trim();
+  if (reporting && r.reason === "Something else" && !details) { toast("Tell us what happened."); document.getElementById("rdetails")?.focus(); return; }
+  const said = reporting ? `Report sent. Thanks for telling us. ${r.n} is blocked.` : `${r.n} is blocked.`;
+  if (!state.account) { go(4); toast(said); return; }
+  const p = riderByName(r.n);
+  if (!p) { toast("We couldn't find that person."); return; }
+  try {
+    if (reporting) await api("POST", "/api/reports", { about: p.id, reason: r.reason, details });
+    else await api("POST", "/api/blocks", { to: p.id });
+    forgetPerson(p); state.report = null; go(4); toast(said);
+    loadRiders();
+  } catch (e) { toast(e.message); }
+}
 
 const BACK = `<svg class="chev-back" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Back`;
 const ICONS = {
@@ -3921,6 +3974,10 @@ app.addEventListener("click", e => {
     state.fb = newFb();
     stopNav(); go(6);
   }
+  else if (d.safety) openSafety(d.safety);
+  else if (d.reason) { state.report.reason = d.reason; render(); }
+  else if (d.report !== undefined) sendSafety(true);
+  else if (d.block !== undefined) { if (state.report.sure) sendSafety(false); else { state.report.sure = true; render(); } }
   else if (d.interest) { state.interests.has(d.interest) ? state.interests.delete(d.interest) : state.interests.add(d.interest); render(); }
   else if (d.wave && state.account) { rememberTrip(d.wave); realWave("wave", d.wave); }
   else if (d.wave) {
@@ -4062,6 +4119,7 @@ app.addEventListener("input", e => {
   if (k === "spot") state.spot = t.value;
   if (k === "ans") state.answers[t.dataset.question] = t.value;
   if (k === "handle") state.fb.handle = t.value;
+  if (k === "rdetails") state.report.details = t.value;
   if (k === "chat") state.draft = t.value;
   if (k === "pickq") { state.pick.q = t.value; document.getElementById("pick-results").innerHTML = pickResults(t.value); searchOnline(t.value); }
   if (k === "pf") {

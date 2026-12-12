@@ -186,3 +186,6 @@ await import("./test-rides.mjs");
 
 // After the ride (we've met, private feedback, friends, free chat) has its own checks
 await import("./test-after.mjs");
+
+// Blocks and reports have their own checks
+await import("./test-safety.mjs");

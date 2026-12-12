@@ -93,7 +93,7 @@ const assert = require('assert');
     catch (e) { r.fulfill({ status: 404, body: '' }); }
   });
   // A pretend accounts server (the real one is server/accounts.js)
-  const fake = { account: null, sent: [], expireNext: false, rides: [], people: {}, msgs: [], theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
+  const fake = { account: null, sent: [], expireNext: false, rides: [], people: {}, msgs: [], blocked: new Set(), theyWaved: new Set(['r1']), sentTo: new Set(), matched: new Set(), hidden: new Set() };
   const waveState = () => { const at = Math.floor(Date.now() / 1000) - 7200, list = set => [...set].map(id => ({ id, at }));
     return { sent: list(fake.sentTo), matched: list(fake.matched), incoming: list([...fake.theyWaved].filter(id => !fake.sentTo.has(id) && !fake.matched.has(id) && !fake.hidden.has(id))) }; };
   const cors = { 'access-control-allow-origin': site, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
@@ -120,6 +120,8 @@ const assert = require('assert');
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
     if (route === 'GET /api/waves') return say(200, waveState());
     if (route === 'GET /api/rides') return say(200, { rides: fake.rides, people: fake.people });
+    if (route === 'POST /api/blocks') { fake.blocked.add(body.to); return say(200, { blocked: true }); }
+    if (route === 'POST /api/reports') { fake.blocked.add(body.about); return say(200, { reported: true, blocked: true }); }
     if (route === 'POST /api/rides/met') { fake.rides.find(r => r.id === body.id).met.me = true; return say(200, { rides: fake.rides }); }
     if (route === 'POST /api/rides/feedback') { const { id, ...fb } = body; fake.rides.find(r => r.id === id).feedback = fb; return say(200, { rides: fake.rides }); }
     if (route === 'POST /api/rides') {
@@ -141,7 +143,7 @@ const assert = require('assert');
       const legs = d => [{ line: l.line, idx: l.idx.slice(0, k), times: l.times.slice(0, k).map(t => t + d) }];
       return say(200, { riders: [
         { id: 'r1', name: 'Bea', age: 17, bio: 'Debate club', interests: ['Music'], og: 'Cosmo OG 3', legs: legs(2) },
-        { id: 'r2', name: 'Bea', age: 16, bio: 'Plays bass', interests: ['Anime'], og: 'Nexus OG 1', legs: legs(25) }] });
+        { id: 'r2', name: 'Bea', age: 16, bio: 'Plays bass', interests: ['Anime'], og: 'Nexus OG 1', legs: legs(25) }].filter(r => !fake.blocked.has(r.id)) });
     }
     return say(404, {});
   }
@@ -347,6 +349,26 @@ const assert = require('assert');
   assert.deepEqual(gone, ['friends', false, true]);
   await sp.evaluate(() => loadRiders());
   await sp.waitForFunction(n => metPerson(n) && metPerson(n).onTrain, bea1);
+  // Reporting the other Bea: pick what happened; "Something else" needs a few words
+  await tap({ safety: bea2 });
+  await sp.waitForFunction(() => state.step === 15);
+  assert.equal(await sp.isDisabled('[data-report]'), true, 'pick a reason first');
+  await tap({ reason: 'Something else' }); await tap({ report: '' }); await toastSays(/Tell us what happened/);
+  await sp.fill('#rdetails', 'Said mean things about my school');
+  await tap({ report: '' }); await toastSays(/Report sent. Thanks for telling us. Bea · Nexus OG 1 is blocked/);
+  assert.deepEqual(fake.sent.filter(x => x.route === 'POST /api/reports').pop().body, { about: 'r2', reason: 'Something else', details: 'Said mean things about my school' });
+  await sp.waitForFunction(() => state.step === 4 && state.riders.length === 1);
+  // With one Bea left, she's just "Bea". Blocking her from your chat: it asks once more, then she's gone from Met and Chats
+  assert.equal(await sp.evaluate(() => state.riders[0].n), 'Bea');
+  await tap({ chat: 'Bea' });
+  await sp.click('[data-safety]');
+  await sp.waitForFunction(() => state.step === 15);
+  await sp.click('[data-block]');
+  assert.match(await sp.textContent('[data-block]'), /Yes, block Bea/);
+  assert.equal(fake.sent.some(x => x.route === 'POST /api/blocks'), false, 'not until you tap again');
+  await sp.click('[data-block]'); await toastSays(/^Bea is blocked/);
+  assert.equal(fake.sent.filter(x => x.route === 'POST /api/blocks').pop().body.to, 'r1');
+  assert.deepEqual(await sp.evaluate(() => [metList().length, canChat('Bea'), !!state.chats.Bea, state.riders.length]), [0, false, false, 0]);
   await sp.click('[data-tab="10"]');
   assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later
