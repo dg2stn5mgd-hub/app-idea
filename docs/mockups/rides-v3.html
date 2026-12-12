@@ -69,11 +69,11 @@ background-image:radial-gradient(120% 40% at 50% 0,rgba(224,122,95,.1),transpare
 .wrow{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:10px 14px;display:flex;align-items:center;gap:12px;border:1.5px solid rgba(47,107,79,.35)}
 .wrow .stack .av{width:34px;height:34px;font-size:12px;border-width:2px;margin-left:-9px}.wrow .stack .av:first-child{margin-left:0}
 .wrow .t{flex:1;font-size:14px}.wrow .t b{color:var(--fg)}
-.badge{background:var(--danger,#d64545);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:2px 7px;margin-left:4px}
+.h2 .badge,.badge{background:var(--danger,#d64545);color:#fff!important;font-size:11px;font-weight:700;border-radius:99px;padding:2px 7px;margin-left:4px}
 .pcard .wv{display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:7px 0}
 .rail .pcard{width:132px}
 .pcard .tags{font-size:11px;color:var(--muted);margin-top:4px}
-</style></head><body><div class="col"><div class="label">1. No ride planned: best match</div>
+</style></head><body><div class="col"><div class="label">Rides: best match first</div>
 <div class="phone"><div class="status"><span>7:12</span><span>●●●</span></div>
 <div class="screen">
  <div class="hero"><small>YOUR BEST MATCH TODAY</small>
@@ -88,29 +88,8 @@ background-image:radial-gradient(120% 40% at 50% 0,rgba(224,122,95,.1),transpare
  </div>
  <div class="h2" style="margin-top:16px"><b>Waved at you <span class="badge">3</span></b><span></span></div>
  <div class="wrow"><div class="stack"><div class="av s2">H</div><div class="av s3">M</div><div class="av s5">N</div></div><div class="t"><b>Hana, Marcus</b> and <b>Nina</b></div><span class="chev">›</span></div>
- <div class="quiet" style="margin-top:10px;padding:10px 14px"><div class="clock" style="width:34px;height:34px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div><div class="t"><b>A bit earlier or later</b><span>5 people</span></div><span class="chev">›</span></div>
-</div>
-<div class="tabs">
- <div class="tab on"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="15" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg>Rides</div>
- <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</div>
- <div class="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14 15c2.5-.3 5 1 6 4"/></svg>Met</div>
- <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-3.5 3.8-5 7-5s6 1.5 7 5"/></svg>Me</div>
-</div></div></div><div class="col"><div class="label">2. Ride planned: your next ride</div>
-<div class="phone"><div class="status"><span>7:12</span><span>●●●</span></div>
-<div class="screen">
- <div class="hero"><small>YOUR RIDE TOMORROW · MON 14 DEC</small>
- <div class="who"><div class="av s1">WT</div><div><div class="nm">Wei Ting</div><div style="font-size:13px;opacity:.85">Gets on at Tai Seng, 2 stops after you</div></div></div>
- <div class="facts"><div><b>7:39</b><span>Your train</span></div><div><b>Car 3</b><span>Meet here</span></div><div><b>7:28</b><span>Leave home</span></div></div>
- <div class="acts"><span class="wbtn">Open ride</span><span class="wbtn ghost">Chat</span></div></div>
- <div class="h2"><b>On your ride</b><span>See all 33</span></div>
- <div class="rail">
-  <div class="pcard"><div class="av s4">R</div><div class="n">Ravi</div><div class="m">Boards Bartley</div><div class="tags">Badminton · Anime</div><span class="wv">Wave</span></div>
-  <div class="pcard"><div class="av s2">K</div><div class="n">Kai</div><div class="m">Boards Paya Lebar</div><div class="tags">K-pop · Gym</div><span class="wv">Wave</span></div>
-  <div class="pcard"><div class="av s3">J</div><div class="n">Jia Hui</div><div class="m">Boards Tai Seng</div><div class="tags">Art · Cats</div><span class="wv">Wave</span></div>
- </div>
- <div class="h2" style="margin-top:16px"><b>Waved at you <span class="badge">3</span></b><span></span></div>
- <div class="wrow"><div class="stack"><div class="av s2">H</div><div class="av s3">M</div><div class="av s5">N</div></div><div class="t"><b>Hana, Marcus</b> and <b>Nina</b></div><span class="chev">›</span></div>
- <div class="quiet" style="margin-top:10px;padding:10px 14px"><div class="clock" style="width:34px;height:34px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div><div class="t"><b>A bit earlier or later</b><span>5 people</span></div><span class="chev">›</span></div>
+ <div class="h2" style="margin-top:16px"><b>A bit earlier or later <span class="badge" style="background:var(--muted)">5</span></b><span></span></div>
+ <div class="wrow" style="border-color:transparent"><div class="stack"><div class="av s4">P</div><div class="av s1">D</div><div class="av s3">S</div></div><div class="t"><b>Priya, Daniel</b> and <b>3 more</b></div><span class="chev">›</span></div>
 </div>
 <div class="tabs">
  <div class="tab on"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="15" rx="3"/><path d="M6 12h12M9 21l1.5-3M15 21l-1.5-3"/></svg>Rides</div>
