@@ -24,6 +24,7 @@
 //   POST   /api/rides/feedback   { id, rate, again, share, ctype, handle } your private answers after the ride
 //   GET    /api/messages?after=N                                           your messages (after message N)
 //   POST   /api/messages         { to, text }                              send a message
+//   GET    /api/sync?after=N                                               waves, rides and new messages in one go (the app asks every few seconds)
 //   POST   /api/blocks           { to }                                    block someone: you never see each other again
 //   POST   /api/reports          { about, reason, details }                report someone to Carriage (and block them)
 //
@@ -69,6 +70,11 @@ export async function handleApi(request, env, url, reply) {
     if (route === "POST /api/rides/cancel") return reply(await cancelRide(request, env), 200, env);
     if (route === "POST /api/rides/met") return reply(await rideMet(request, env), 200, env);
     if (route === "POST /api/rides/feedback") return reply(await rideFeedback(request, env), 200, env);
+    if (route === "GET /api/sync") {
+      const me = await signedIn(request, env);
+      const [waves, rides, messages] = await Promise.all([wavesOf(env, me), ridesOf(env, me), messagesOf(env, me, url.searchParams.get("after"))]);
+      return reply({ ...waves, ...rides, ...messages }, 200, env);
+    }
     if (route === "GET /api/messages") return reply(await messagesOf(env, await signedIn(request, env), url.searchParams.get("after")), 200, env);
     if (route === "POST /api/messages") return reply(await sendMessage(request, env), 200, env);
     if (route === "POST /api/blocks") return reply(await blockRoute(request, env), 200, env);

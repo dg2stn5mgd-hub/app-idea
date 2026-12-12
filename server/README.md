@@ -183,6 +183,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `GET /api/rides`, `POST /api/rides` | Your ride plans; plan one with a match. Also `/api/rides/accept` and `/api/rides/cancel` |
 | `GET /api/messages?after=N`, `POST /api/messages` | Your messages; send one (quick messages only before you've met) |
 | `POST /api/rides/met`, `POST /api/rides/feedback` | "We've met" on the platform; your private answers after the ride |
+| `GET /api/sync?after=N` | Waves, rides and new messages in one go: the app asks every 4 to 10 seconds while it's on screen |
 | `POST /api/blocks`, `POST /api/reports` | Block someone; report someone to Carriage (and block them) |
 | `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |

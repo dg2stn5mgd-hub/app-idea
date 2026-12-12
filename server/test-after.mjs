@@ -159,4 +159,16 @@ const rideId = await bookedRide(A, B);
   assert.equal(r.status, 200);
 }
 
+// --- One call for everything the app checks every few seconds ---
+{
+  assert.equal((await call("GET", "/api/sync")).status, 401);
+  const all = (await as(A).get("/api/sync")).body, msgs = (await as(A).get("/api/messages")).body.messages;
+  assert.deepEqual(Object.keys(all).sort(), ["incoming", "matched", "messages", "people", "rides", "sent"]);
+  assert.deepEqual(all.rides, await ridesOf(A));
+  assert.deepEqual(all.messages, msgs);
+  assert.equal(all.matched.some(w => w.id === B.id), true);
+  const last = msgs[msgs.length - 1].id;
+  assert.deepEqual((await as(A).get("/api/sync?after=" + last)).body.messages, [], "only messages after the last one you have");
+}
+
 console.log("All after-ride checks passed.");

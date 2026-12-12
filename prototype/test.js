@@ -119,6 +119,8 @@ const assert = require('assert');
     if (route === 'POST /api/signout') return say(200, { signedOut: true });
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
     if (route === 'GET /api/waves') return say(200, waveState());
+    if (route === 'GET /api/sync') { const after = Number(u.searchParams.get('after') || 0);
+      return say(200, { ...waveState(), rides: fake.rides, people: fake.people, messages: fake.msgs.filter(m => m.id > after) }); }
     if (route === 'GET /api/rides') return say(200, { rides: fake.rides, people: fake.people });
     if (route === 'POST /api/blocks') { fake.blocked.add(body.to); return say(200, { blocked: true }); }
     if (route === 'POST /api/reports') { fake.blocked.add(body.about); return say(200, { reported: true, blocked: true }); }
@@ -143,7 +145,7 @@ const assert = require('assert');
       const legs = d => [{ line: l.line, idx: l.idx.slice(0, k), times: l.times.slice(0, k).map(t => t + d) }];
       return say(200, { riders: [
         { id: 'r1', name: 'Bea', age: 17, bio: 'Debate club', interests: ['Music'], og: 'Cosmo OG 3', legs: legs(2) },
-        { id: 'r2', name: 'Bea', age: 16, bio: 'Plays bass', interests: ['Anime'], og: 'Nexus OG 1', legs: legs(25) }].filter(r => !fake.blocked.has(r.id)) });
+        { id: 'r2', name: 'Bea', age: 16, bio: 'Plays bass', interests: ['Anime'], og: 'Nexus OG 1', legs: legs(25) }].concat(fake.newRiders || []).filter(r => !fake.blocked.has(r.id)) });
     }
     return say(404, {});
   }
@@ -379,6 +381,14 @@ const assert = require('assert');
   await sp.click('[data-block]'); await toastSays(/^Bea is blocked/);
   assert.equal(fake.sent.filter(x => x.route === 'POST /api/blocks').pop().body.to, 'r1');
   assert.deepEqual(await sp.evaluate(() => [metList().length, canChat('Bea'), !!state.chats.Bea, state.riders.length]), [0, false, false, 0]);
+  // Someone signs up after your list loaded and waves: it shows within seconds, no refresh needed
+  const l0 = fake.account.commute.legs[0], k0 = Math.min(3, l0.idx.length);
+  fake.newRiders = [{ id: 'r3', name: 'Emily', age: 17, bio: '', interests: [], og: 'OG Test', legs: [{ line: l0.line, idx: l0.idx.slice(0, k0), times: l0.times.slice(0, k0) }] }];
+  fake.theyWaved.add('r3');
+  await sp.evaluate(() => { syncAt = 0; });     // the next check is due now (it runs by itself every few seconds)
+  await toastSays(/Emily waved at you/);
+  assert.deepEqual(await sp.evaluate(() => wavedAtMe().map(m => m.p.n)), ['Emily']);
+  assert.ok(fake.sent.some(x => x.route === 'GET /api/sync'), 'one call for waves, rides and messages');
   await sp.click('[data-tab="10"]');
   assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later

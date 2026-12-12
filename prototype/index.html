@@ -709,7 +709,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 17:03";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 17:07";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -3178,19 +3178,41 @@ function calmRender() {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (!typing) render();
 }
-// Check again when the app comes back on screen (at most once a minute), and for new waves every minute while it's open
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ridersAt > 60e3) loadRiders(); });
+// While the app is on screen, ask for new waves, rides and messages in one go: every 4 seconds in a chat, on a ride
+// or waiting for an answer, every 10 seconds otherwise. Riders (heavier) every 5 minutes, and straight away when
+// someone new turns up (they may have just signed up). Nothing while the app is in the background.
+let syncBusy = false, syncAt = 0;
+const triedIds = new Set();     // people we reloaded riders for, so someone who has left your train doesn't cause a reload every time
+async function sync() {
+  if (!state.account || !accountsOn() || syncBusy || msgsBusy) return;
+  syncBusy = true; syncAt = Date.now();
+  const v = waveWrites, after = msgsLoaded ? lastMsgId : 0;
+  try {
+    const out = await api("GET", "/api/sync" + (after ? "?after=" + after : ""));
+    applyRides(out.rides, false, out.people);
+    if (v === waveWrites) applyWaves(out);
+    const before = lastMsgId;
+    applyMessages(out.messages);
+    const onTrain = id => (state.riders || []).some(x => x.id === id), today = sgDate();
+    const fresh = [...out.incoming, ...out.sent, ...out.matched].map(w => w.id)
+      .concat(out.rides.filter(r => (r.status === "planned" || r.status === "booked") && r.day >= today).map(r => r.with))
+      .filter(id => !onTrain(id) && !triedIds.has(id));
+    if (fresh.length) { fresh.forEach(id => triedIds.add(id)); loadRiders(); }
+    if (lastMsgId !== before) refreshChat(); else calmRender();
+  } catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); } }
+  finally { syncBusy = false; }
+}
+const syncEvery = () => state.step === 13 || state.step === 30 || state.step === 5 || state.step === 7 ? 4e3 : 10e3;
 setInterval(() => {
   if (!state.account || document.visibilityState !== "visible") return;
   if (Date.now() - ridersAt > 300e3) loadRiders();
-  else { loadWaves(); loadRides(); loadMessages(); }
-}, 60e3);
-// In a chat or on the way to a ride, check for messages every few seconds
-setInterval(() => {
-  if (!state.account || document.visibilityState !== "visible") return;
-  if (state.step === 13 || state.step === 30 || state.step === 5) loadMessages();
-  if ((state.step === 30 && state.navi && state.navi.phase === "confirming") || state.step === 7) loadRides();     // waiting on them
-}, 5e3);
+  else if (Date.now() - syncAt >= syncEvery() - 500) sync();
+}, 2e3);
+// Back on screen: check straight away
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !state.account) return;
+  if (Date.now() - ridersAt > 60e3) loadRiders(); else sync();
+});
 
 // ---------- Waves with real people (server/accounts.js) ----------
 // The server keeps them by account id; the app shows them by name, using the riders list.
@@ -3211,7 +3233,8 @@ function applyWaves(w, quiet) {
     for (const x of w.matched || []) if (!wavesSeen.matched.has(x.id) && name(x.id)) toast(`${name(x.id)} waved back! Plan a ride.`);
     for (const x of w.incoming || []) if (!wavesSeen.incoming.has(x.id) && name(x.id)) toast(`${name(x.id)} waved at you`);
   }
-  wavesSeen = { matched: new Set((w.matched || []).map(x => x.id)), incoming: new Set((w.incoming || []).map(x => x.id)) };
+  // Only people we can name: someone who's just signed up gets their toast once the riders list knows them
+  wavesSeen = { matched: new Set((w.matched || []).filter(x => name(x.id)).map(x => x.id)), incoming: new Set((w.incoming || []).filter(x => name(x.id)).map(x => x.id)) };
   Object.assign(state, { waves, incoming, sentWhen });
 }
 async function loadWaves() {
