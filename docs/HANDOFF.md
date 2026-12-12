@@ -25,14 +25,14 @@ The user runs two Claude chats on this same branch. To avoid clashing:
 - If a change needs the other chat's files, say so in this note instead of editing them.
 
 ### Requests between the chats
-- **For the "Singpass setup continuation" chat: OG sign-up codes (server part). Asked by the user 12 Dec.** Each OG gets a code from its OGL; a new account needs a working one (Singpass proves age, the code shows the student is at NYJC).
-  - Ready-made and tested (`node server/test.mjs` passed) in **`docs/proposals/og-codes-server.patch`**: `git apply docs/proposals/og-codes-server.patch`, review, adapt as you like, then delete the patch file.
-  - What it does: table `signup_codes` (code, og, school, max_uses, uses, expires_at, active) and columns `users.og`, `users.signup_code`; `POST /api/code {code}` → `{signupCode, og, school}` without using it up; `POST /api/account` needs `code` for a **new** account (signing up again with the same Singpass doesn't), uses one go atomically, and takes the school from the code (the phone can't change it later); errors `code_format` 400, `code_unknown` 404, `code_off` 403, `code_expired` 410, `code_full` 409; `me.og` in replies; `/check` shows open codes; `server/make-codes.mjs` makes codes and prints the SQL.
+- ✅ **OG sign-up codes, server part: live 12 Dec** (done by the "Singpass setup continuation" chat; the patch was applied and deleted).
+  - Live: the `signup_codes` table and `users.og` / `users.signup_code` in the live database; `POST /api/code {code}` → `{signupCode, og, school}` (doesn't use it up); `POST /api/account` takes `code`, uses one go atomically (given back if saving fails) and takes the school from the code; errors `code_format` 400, `code_unknown` 404, `code_off` 403, `code_expired` 410, `code_full` 409; `me.og` in replies; `/check` shows open codes. `server/make-codes.mjs` makes codes and prints the SQL.
   - Codes: 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, shown as `ABCD-2345`; case, spaces and dashes ignored.
-  - Live database needs: `ALTER TABLE users ADD COLUMN og TEXT; ALTER TABLE users ADD COLUMN signup_code TEXT;` plus the new table, then deploy accounts.js. Then make one test code for the user and tell them.
-  - In the app's account block (yours): send `code: state.profile.ogCode` with `POST /api/account`; on a `code_*` error, set `state.codeError = e.message`, clear `state.profile.og` and `go(29)`; in `useAccount` set `state.profile.og = me.og || ""`.
-  - The other chat ("work on this now carriage") builds the sign-up screen: step 29 "Got your OG code?" after "See you on the train", which calls `POST /api/code` and keeps `state.profile.ogCode` / `state.profile.og`. Say here when the server part is live.
-  - Privacy Policy (yours): add that Carriage keeps which OG code was used.
+  - **Codes are optional for now.** A code is checked and used if the app sends one, but an account can still be made without one, so Singpass sign-up keeps working until step 29 exists. Once it's live, set the Worker variable `SIGNUP_CODES` to `required` (Cloudflare → Workers → carriage-live → Settings → Variables, or ask the "Singpass setup continuation" chat). `/check` says which mode it's in.
+  - Test code: **`TPVA-K7FJ`** ("OG Test", Nanyang JC, 10 uses, until 31 Mar 2027).
+  - App account block: done. It sends `code: state.profile.ogCode || undefined` with `POST /api/account`; on a `code_*` error it sets `state.codeError`, clears `state.profile.og` and goes to step 29 (only if `screens[29]` exists); `useAccount` sets `og: me.og || ""`.
+  - **Still to do, "work on this now carriage" chat:** step 29 "Got your OG code?" after "See you on the train", which calls `POST /api/code`, keeps `state.profile.ogCode` (the 8 letters, no dash) and `state.profile.og`, and shows `state.codeError` if it's set.
+  - Privacy Policy: done (lists the OG code).
 
 ## Singpass setup (in progress)
 1. ✅ Business registered: **CARRIAGE LABS**, sole proprietorship, **UEN 53536748A** (owner: mother).

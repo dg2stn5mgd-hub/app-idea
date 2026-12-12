@@ -104,7 +104,16 @@ Accounts live in a Cloudflare D1 database named **carriage** (made 12 Dec 2026, 
 - Not kept: NRIC, phone number, home address (it stays on the phone), photos.
 - Signing in on another phone: tap **Sign in** on the welcome screen and do Singpass again.
 - **Delete my account** (Me tab) removes the person and all their sign-ins straight away.
-- `/check` shows `"database": "working: N accounts"`.
+- `/check` shows `"database": "working: N accounts, N sign-up codes open, codes optional"` (or `required`).
+
+### OG sign-up codes
+
+Each orientation group (OG) gets a code from its OGL. Singpass proves the student's age; the code shows they're at the school. The code's OG and school are saved with the account, and the school can't be changed from the phone afterwards.
+
+- Make codes: `node server/make-codes.mjs --until 2027-03-31 --uses 40 --school "Nanyang JC" --sql "OG 1" "OG 2" ...` prints one code per OG (like `ABCD-2345`) and the SQL to add them. Run that SQL in Cloudflare → D1 → carriage → Console. Set `--uses` a bit above the OG's size, so a code that gets out can't let many people in.
+- Turn a code off: `UPDATE signup_codes SET active = 0 WHERE code = 'ABCD2345';` (no dash).
+- See who used a code: `SELECT first_name, og, created_at FROM users WHERE signup_code = 'ABCD2345';`
+- **Required or optional:** the Worker variable `SIGNUP_CODES` = `required` means no new account without a working code. Not set (now) means a code is checked and used if the app sends one, but isn't needed. Switch it to `required` once the app's "Got your OG code?" step is live.
 - Tests: `node server/test.mjs` runs `test-accounts.mjs` against a stand-in database (`d1-local.mjs`, Node's built-in SQLite).
 
 Adding a binding (like the database) needs a full upload with `keep_bindings: ["plain_text", "secret_text"]` in the metadata, so the secrets stay. Code-only updates go to `/content` and keep everything.
@@ -126,6 +135,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/auth/start?return=…` | Starts Verify with Singpass and sends the person to Singpass |
 | `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
 | `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
+| `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
 
