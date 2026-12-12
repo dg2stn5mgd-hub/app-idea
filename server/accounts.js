@@ -11,6 +11,7 @@
 //   PUT    /api/me        { profile?, interests?, prefs?, commute? }       change it
 //   POST   /api/signout                                                    sign this phone out
 //   DELETE /api/me                                                         delete the account and everything in it
+//   GET    /api/riders                                                     other students who share part of your commute
 //
 // Everything but /api/code, /api/account and /api/signin needs "Authorization: Bearer <token>".
 //
@@ -43,6 +44,7 @@ export async function handleApi(request, env, url, reply) {
     if (route === "PUT /api/me") return reply(await updateMe(request, env), 200, env);
     if (route === "POST /api/signout") return reply(await signOut(request, env), 200, env);
     if (route === "DELETE /api/me") return reply(await deleteMe(request, env), 200, env);
+    if (route === "GET /api/riders") return reply(await riders(request, env), 200, env);
     throw new Problem(404, "No such address.", "not_found");
   } catch (e) {
     if (e instanceof Problem) return reply({ error: e.message, code: e.code }, e.status, env);
@@ -186,6 +188,63 @@ async function deleteMe(request, env) {
   console.log(JSON.stringify({ api: "account_deleted" }));
   return { deleted: true };
 }
+
+// ---------- matching: who's on your train ----------
+const RIDER_MINUTES = 30;   // the app splits these into "on your train" (your timing setting) and "a bit earlier or later"
+const MAX_RIDERS = 100;
+
+// Other students whose saved commute shares part of yours: the same train line, the same way, at least one
+// stop together, at most RIDER_MINUTES apart there, on a day you both ride. Only students at the same school,
+// and only if each is in the ages the other wants to meet. Test people (Singpass staging) only see test people.
+// Only the stretch you'd ride together comes back, with their times: never where they get on or off.
+async function riders(request, env) {
+  const me = await signedIn(request, env);
+  const mine = parse(me.commute, null);
+  if (!mine || !Array.isArray(mine.legs)) return { riders: [], why: "no_commute" };
+  const myAge = ageOn(me.dob), myPrefs = agesWanted(parse(me.prefs, {})), mySchool = parse(me.profile, {}).school || "";
+  const myDays = new Set(mine.days || []);
+  const { results } = await env.DB.prepare(`SELECT id, first_name, dob, profile, interests, prefs, commute, og FROM users
+      WHERE src = ? AND id != ? AND commute IS NOT NULL`).bind(me.src, me.id).all();
+  const found = [];
+  for (const u of results || []) {
+    const c = parse(u.commute, null), profile = parse(u.profile, {}), age = ageOn(u.dob), theirPrefs = agesWanted(parse(u.prefs, {}));
+    if (!c || !Array.isArray(c.legs) || age === null) continue;
+    if ((profile.school || "") !== mySchool) continue;
+    if (age < myPrefs.minAge || age > myPrefs.maxAge || myAge < theirPrefs.minAge || myAge > theirPrefs.maxAge) continue;
+    if (!(c.days || []).some(d => myDays.has(d))) continue;
+    const legs = sharedLegs(mine.legs, c.legs);
+    if (!legs.length) continue;
+    found.push({ gap: Math.min(...legs.map(l => l.gap)),
+      rider: { id: u.id, name: u.first_name, age, bio: profile.bio || "", interests: parse(u.interests, []), og: u.og || null,
+        legs: legs.map(({ line, idx, times }) => ({ line, idx, times })) } });
+  }
+  found.sort((a, b) => a.gap - b.gap);
+  return { riders: found.slice(0, MAX_RIDERS).map(f => f.rider) };
+}
+
+// The parts of their legs that run with one of yours: same line, same way, 2 or more stops in common
+function sharedLegs(mine, theirs) {
+  const way = l => Math.sign(l.idx[l.idx.length - 1] - l.idx[0]);
+  const out = [];
+  for (const v of theirs) {
+    if (!v || !Array.isArray(v.idx) || !Array.isArray(v.times)) continue;
+    let best = null;
+    for (const u of mine) {
+      if (!u || u.line !== v.line || way(u) !== way(v)) continue;
+      const idx = v.idx.filter(i => u.idx.includes(i));
+      if (idx.length < 2) continue;
+      const times = idx.map(i => v.times[v.idx.indexOf(i)]);
+      const gap = Math.abs(times[0] - u.times[u.idx.indexOf(idx[0])]);
+      if (gap <= RIDER_MINUTES && (!best || gap < best.gap)) best = { line: v.line, idx, times, gap };
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+const agesWanted = p => ({
+  minAge: Number.isInteger(p.minAge) ? p.minAge : AGE_MIN,
+  maxAge: Number.isInteger(p.maxAge) ? p.maxAge : AGE_MAX,
+});
 
 // ---------- signing in ----------
 

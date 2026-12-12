@@ -676,7 +676,7 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "12 Dec, 13:18";                 // when this version was made; build.py fills it in
+const BUILD = "12 Dec, 14:13";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -821,7 +821,7 @@ const MET = [
     when:"Tue 14 Oct · 1 stop", status:"nosecond" },
 ].map(m => ({ ...m, met: true, from:"Marine Terrace", to:"Katong Park", t:"07:45" }));
 PEOPLE.push(...MET);
-const metList = () => state.isNew ? (state.metDemo || []) : MET;
+const metList = () => state.account ? [] : state.isNew ? (state.metDemo || []) : MET;
 
 // ~285 more made-up riders spread over every line, so any route has people on it.
 // Generated the same way every time (fixed seed), morning rush 07:15–08:30.
@@ -937,7 +937,7 @@ const sameTrip = (a, b) => a.from === b.from && a.to === b.to && a.time === b.ti
 // Where does this person's ride overlap yours? Checks each of your legs against each of theirs:
 // same line, same direction, sharing at least one stop.
 function overlap(p, trip = state) {
-  const mine = myRoute(trip), theirs = p.leg ? legRoute(p) : route(p.from, p.to, p.t);
+  const mine = myRoute(trip), theirs = p.legs ? { legs: p.legs } : p.leg ? legRoute(p) : route(p.from, p.to, p.t);
   if (!mine || !theirs) return null;
   const segs = [];
   let offset = 0;
@@ -966,9 +966,11 @@ function overlap(p, trip = state) {
 
 function sameAgeBand(p) { return p.a >= JC_MIN && p.a <= JC_MAX; }
 
+// Signed in with a real account: the real students the server found on your train (loadRiders). Otherwise the made-up ones.
+const riderPool = () => state.account ? (state.riders || []) : PEOPLE;
 function findMatches(trip = state) {
   const out = [], outsideWindow = [];
-  for (const p of PEOPLE) {
+  for (const p of riderPool()) {
     if (p.met) continue;
     if (!sameAgeBand(p) || p.a < state.minAge || p.a > state.maxAge) continue;
     const o = overlap(p, trip);
@@ -1183,7 +1185,7 @@ function tripRoute(trip) {
   const legs = plan.legs.map(l => ({ ...l, times: l.at.map(a => Math.round(t0 + a)) }));
   const r = { legs, minutes: Math.round(plan.minutes), walkEnd: plan.walkEnd,
     stops: legs.reduce((a, l) => a + l.idx.length - 1, 0) };
-  for (const l of legs) seedRiders(l);
+  if (!state.account) for (const l of legs) seedRiders(l);    // made-up riders are for the demo only
   return r;
 }
 
@@ -2976,7 +2978,7 @@ async function createAccount() {
     // The OG code comes from the "Got your OG code?" step (state.profile.ogCode), once that step exists
     const out = await api("POST", "/api/account", { ticket: state.profile.verified.ticket, code: state.profile.ogCode || undefined, ...accountBody() });
     store(ACCOUNT_SAVE, out.token); keepCommute();
-    state.account = out.me; synced = JSON.stringify(accountBody());
+    state.account = out.me; synced = JSON.stringify(accountBody()); realOnly(); loadRiders();
     state.saving = false; go(28);
   } catch (e) {
     state.saving = false;
@@ -3014,9 +3016,37 @@ function useAccount(me) {
   if (trip) { state.commute = { from: trip.from, to: trip.to, time: trip.time || "07:40", via: trip.via || "mrt" }; Object.assign(state, state.commute); state.nav = { ...state.commute }; }
   if (c && c.days && c.days.length) state.days = new Set(c.days);
   synced = JSON.stringify(accountBody());
-  if (state.step >= 20) { state.isNew = false; seedDemoHistory(); go(4); }
+  realOnly(); loadRiders();
+  if (state.step >= 20) { state.isNew = false; go(4); }
   else render();
 }
+// A real account sees real people only: none of the demo's made-up waves, chats or rides
+function realOnly() {
+  if (state.real) return;
+  state.real = true;
+  Object.assign(state, { waves: {}, incoming: {}, sentWhen: {}, friends: {}, chats: {}, unread: {}, declined: {}, waveTrip: {}, done: {}, booked: null, metDemo: [] });
+}
+// Other students on your train, from the server. It sends only the stretch you'd ride together, never where they get on.
+let ridersAt = 0;
+async function loadRiders() {
+  if (!state.account || !accountsOn()) return;
+  ridersAt = Date.now();
+  try {
+    const { riders } = await api("GET", "/api/riders");
+    const seen = {}, used = new Set();
+    for (const r of riders) seen[r.name] = (seen[r.name] || 0) + 1;
+    state.riders = riders.map(r => {
+      let n = seen[r.name] > 1 && r.og ? `${r.name} · ${r.og}` : r.name;    // two people with the same name: add their OG
+      for (let k = 2; used.has(n); k++) n = `${r.name} (${k})`;
+      used.add(n);
+      return { n, id: r.id, a: r.age, i: r.interests || [], bio: r.bio || "", og: r.og || "", legs: r.legs, real: true };
+    });
+    const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (!typing) render();
+  } catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); } }
+}
+// Check again when the app comes back on screen (at most once a minute)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ridersAt > 60e3) loadRiders(); });
 // Changes you make in the app (interests, commute, who to meet) are saved to your account a moment later
 function syncAccount() {
   if (!state.account || !accountsOn() || state.step >= 20) return;
@@ -3024,7 +3054,11 @@ function syncAccount() {
   if (now === synced || !body.profile.name) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
-    try { const out = await api("PUT", "/api/me", body); synced = now; state.account = out.me; keepCommute(); }
+    try {
+      const out = await api("PUT", "/api/me", body), before = JSON.parse(synced || "{}");
+      synced = now; state.account = out.me; keepCommute();
+      if (JSON.stringify([before.commute, before.prefs]) !== JSON.stringify([body.commute, body.prefs])) loadRiders();   // a new commute or ages: new people
+    }
     catch (e) { if (e.status === 401) { state.account = null; store(ACCOUNT_SAVE, null); toast("You've been signed out. Sign in again with Singpass."); } }
   }, 1500);
 }
@@ -3409,7 +3443,7 @@ app.addEventListener("click", e => {
     go(28);
   }
   else if (d.weekday) { state.days.has(d.weekday) ? state.days.delete(d.weekday) : state.days.add(d.weekday); render(); }
-  else if (d.finish !== undefined) { Object.assign(state, state.commute, { nav: { ...state.commute } }); seedDemoHistory(); go(4); toast("Welcome to Carriage!"); }
+  else if (d.finish !== undefined) { Object.assign(state, state.commute, { nav: { ...state.commute } }); if (!state.account) seedDemoHistory(); go(4); toast("Welcome to Carriage!"); }
   else if (d.sgo) { haptic(); state.dir = "fwd"; story.slide = 0; go(Number(d.sgo)); }
   else if (d.sback !== undefined) { haptic(); state.dir = "back"; go(Number(d.sback)); }
   else if (d.spick) { story[d.spick] = d.val; haptic(); render(); }

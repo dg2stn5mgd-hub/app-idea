@@ -106,6 +106,16 @@ Accounts live in a Cloudflare D1 database named **carriage** (made 12 Dec 2026, 
 - **Delete my account** (Me tab) removes the person and all their sign-ins straight away.
 - `/check` shows `"database": "working: N accounts, N sign-up codes open, codes optional"` (or `required`).
 
+### Who's on your train (matching)
+
+`GET /api/riders` compares your saved commute with everyone else's and returns the students who:
+- ride the same train line the same way, with at least 2 stops in common,
+- are there at most 30 minutes apart (the app splits them into "on your ride", using your timing setting, and "a bit earlier or later"),
+- ride on at least one of the same days,
+- are at the same school, and are each in the ages the other wants to meet.
+
+Test people (Singpass staging) only see test people. Each rider comes back with first name, age, bio, interests, OG and **only the stretch you'd share**, with their times there: never where they get on or off, their full name, birthday or gender. In the app, a real account sees only these real students; the demo (Skip, or no account) keeps its made-up riders.
+
 ### OG sign-up codes
 
 Each orientation group (OG) gets a code from its OGL. Singpass proves the student's age; the code shows they're at the school. The code's OG and school are saved with the account, and the school can't be changed from the phone afterwards.
@@ -135,6 +145,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/auth/start?return=…` | Starts Verify with Singpass and sends the person to Singpass |
 | `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
 | `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
+| `GET /api/riders` | Other students on your train (needs the sign-in token): only the stretch you'd ride together |
 | `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |

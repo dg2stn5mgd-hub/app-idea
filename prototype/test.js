@@ -108,6 +108,13 @@ const assert = require('assert');
     if (route === 'PUT /api/me') { Object.assign(fake.account, body); return say(200, { me: meOf(fake.account) }); }
     if (route === 'POST /api/signout') return say(200, { signedOut: true });
     if (route === 'DELETE /api/me') { fake.account = null; return say(200, { deleted: true }); }
+    if (route === 'GET /api/riders') {     // two real students who share the start of your first train: 2 and 25 minutes off
+      const l = fake.account.commute.legs[0], k = Math.min(3, l.idx.length);
+      const legs = d => [{ line: l.line, idx: l.idx.slice(0, k), times: l.times.slice(0, k).map(t => t + d) }];
+      return say(200, { riders: [
+        { id: 'r1', name: 'Bea', age: 17, bio: 'Debate club', interests: ['Music'], og: 'Cosmo OG 3', legs: legs(2) },
+        { id: 'r2', name: 'Bea', age: 16, bio: 'Plays bass', interests: ['Anime'], og: 'Nexus OG 1', legs: legs(25) }] });
+    }
     return say(404, {});
   }
   await ctx.route(live + '/**', r => {
@@ -154,6 +161,16 @@ const assert = require('assert');
   assert.match(await sp.textContent('main'), /Saved to Carriage/);
   assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-1');
   await sp.click('[data-finish]');
+  // A real account sees the real students on its train, and none of the demo's made-up people
+  await sp.waitForFunction(() => typeof state !== 'undefined' && (state.riders || []).length === 2);
+  assert.match(await sp.textContent('main'), /1 person is on your ride/);
+  const card = await sp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = waveCard(findMatches(state.commute).out[0], ''); return d.textContent.replace(/\s+/g, ' '); });
+  assert.match(card, /Bea · Cosmo OG 3, 17 ?Debate club .*2 stops together · from Marine Terrace · around \d\d:\d\d Music/);
+  assert.doesNotMatch(card, /undefined|NaN/);
+  const real = await sp.evaluate(() => { const f = findMatches(state.commute);
+    return { out: f.out.map(m => m.p.n), later: f.outsideWindow.map(m => m.p.n), incoming: Object.keys(state.incoming).length, chats: Object.keys(state.chats).length, met: metList().length }; });
+  assert.deepEqual(real, { out: ['Bea · Cosmo OG 3'], later: ['Bea · Nexus OG 1'], incoming: 0, chats: 0, met: 0 }, 'two Beas told apart by their OG; no made-up waves, chats or rides');
+  assert.ok(fake.sent.some(x => x.route === 'GET /api/riders' && x.auth === 'Bearer tok-1'), 'asked the server, signed in');
   await sp.click('[data-tab="10"]');
   assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later
