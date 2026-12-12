@@ -125,6 +125,12 @@ A wave says "I'd like to ride with you". Two waves, one each way, make a match. 
 - Deleting an account deletes its waves too.
 - The app checks for new waves when it opens, every minute while it's on screen, and after each wave you send. (Notifications when the app is closed come later, with Web Push.)
 
+### Planning a ride, and messages
+
+- After a match, one of you plans a ride: a day in the next 14 days, the carriage, how to spot you and up to 3 warm-up answers (`rides` table). The other accepts with their own, or says they can't make it. One plan at a time between two people; either can cancel.
+- Before you've met, the only messages are the app's quick ones ("I'm on the train", "Running late, 5 min"…, the list is `QUICK_MESSAGES` in accounts.js), and only while you have a ride planned (until the day after it). At most 60 messages an hour.
+- Deleting an account deletes its rides and messages too.
+
 ### OG sign-up codes
 
 Each orientation group (OG) gets a code from its OGL. Singpass proves the student's age; the code shows they're at the school. The code's OG and school are saved with the account, and the school can't be changed from the phone afterwards.
@@ -132,7 +138,7 @@ Each orientation group (OG) gets a code from its OGL. Singpass proves the studen
 - Make codes: `node server/make-codes.mjs --until 2027-03-31 --uses 40 --school "Nanyang JC" --sql "OG 1" "OG 2" ...` prints one code per OG (like `ABCD-2345`) and the SQL to add them. Run that SQL in Cloudflare → D1 → carriage → Console. Set `--uses` a bit above the OG's size, so a code that gets out can't let many people in.
 - Turn a code off: `UPDATE signup_codes SET active = 0 WHERE code = 'ABCD2345';` (no dash).
 - See who used a code: `SELECT first_name, og, created_at FROM users WHERE signup_code = 'ABCD2345';`
-- **Required or optional:** the Worker variable `SIGNUP_CODES` = `required` means no new account without a working code. Not set (now) means a code is checked and used if the app sends one, but isn't needed. Switch it to `required` once the app's "Got your OG code?" step is live.
+- **Required or optional:** the Worker variable `SIGNUP_CODES` = `required` means no new account without a working code. Not set (now) means a code is checked and used if the app sends one, but isn't needed. **Now `required`** (set 12 Dec, as a secret named SIGNUP_CODES, once the app's "Got your OG code?" step went live).
 - Tests: `node server/test.mjs` runs `test-accounts.mjs` against a stand-in database (`d1-local.mjs`, Node's built-in SQLite).
 
 Adding a binding (like the database) needs a full upload with `keep_bindings: ["plain_text", "secret_text"]` in the metadata, so the secrets stay. Code-only updates go to `/content` and keep everything.
@@ -156,6 +162,8 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
 | `GET /api/riders` | Other students on your train (needs the sign-in token): only the stretch you'd ride together |
 | `GET /api/waves`, `POST /api/waves` | Your waves (sent, waved at you, matched); wave at someone on your train. Also `/api/waves/take-back` and `/api/waves/not-now` |
+| `GET /api/rides`, `POST /api/rides` | Your ride plans; plan one with a match. Also `/api/rides/accept` and `/api/rides/cancel` |
+| `GET /api/messages?after=N`, `POST /api/messages` | Your messages; send one (quick messages only before you've met) |
 | `POST /api/code` | Check an OG sign-up code (doesn't use it up): `{signupCode, og, school}` |
 | `GET`, `PUT`, `DELETE /api/me`, `POST /api/signout` | Your own account: see, change, delete it, or sign this phone out (needs the sign-in token) |
 | `/check` | Whether your saved key looks right and LTA accepts it (never shows the key) |
