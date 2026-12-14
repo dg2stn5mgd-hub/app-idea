@@ -582,6 +582,27 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .face.house { border-color: var(--house); }
 .og-pill { display: inline-flex; align-items: center; gap: 4px; align-self: center; font-size: 11px; font-weight: 700; color: var(--fg); background: var(--fill); padding: 2px 8px; border-radius: 999px; }
 .og-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--house); }
+/* Groups: people already riding together that you can ask to join */
+.groups-sec { display: flex; flex-direction: column; gap: 10px; }
+.group-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.group-card.joined { box-shadow: var(--shadow), inset 0 0 0 1.5px rgba(47, 107, 79, .45); }
+.group-card .actions { display: flex; gap: 10px; align-items: center; }
+.group-card > p { margin: 0; }
+.group-top { display: flex; align-items: center; gap: 12px; }
+.group-top > div { display: flex; flex-direction: column; min-width: 0; }
+.group-top > div b { color: var(--fg); font-size: 15.5px; }
+.rides-home .group-top .faces { margin-left: 8px; }
+.rides-home .face.me { background: linear-gradient(150deg, var(--accent-light), var(--accent)); }
+.tag.house-tag { display: inline-flex; align-items: center; gap: 5px; background: var(--fill); color: var(--text); }
+.tag.house-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--house); }
+.gsheet-dim { position: fixed; inset: 0; z-index: 850; background: rgba(20, 18, 14, .4); border: 0; padding: 0; cursor: pointer; }
+.gsheet { position: fixed; left: 0; right: 0; bottom: 0; margin-inline: auto; width: min(480px, 100%); z-index: 860; background: var(--surface); border-radius: 28px 28px 0 0;
+  box-shadow: 0 -10px 30px rgba(60, 50, 30, .18); padding: 22px 20px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+.gsheet h2 { margin: 0; font-size: 21px; }
+.gsheet p { margin: 0; }
+.gsheet .mem { display: flex; align-items: center; gap: 12px; }
+.gsheet .mem .avatar { width: 38px; height: 38px; font-size: 14px; }
+.gsheet .mem span { margin-left: auto; }
 .tag.same-og { background: rgba(224, 122, 95, .16); color: #b5583d; font-weight: 600; }
 .empty-card { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 26px 20px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .empty-card .empty-ico { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
@@ -730,6 +751,8 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
   .toast:not([hidden]) { animation: toast-in .45s var(--spring) both; }
   .tour-card { animation: tour-in .35s var(--spring) both; }
   @keyframes tour-in { from { opacity: 0; scale: .96; } }
+  .gsheet { animation: sheet-up .35s var(--ease) both; }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
   .nav-top, .nav-panel { animation: rise .5s var(--ease) both; }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
@@ -2244,6 +2267,66 @@ function bestCard({ p, o, shared }) {
       <button class="best-btn ghost" data-skipbest="${esc(p.n)}">Skip</button></div>
   </section>`;
 }
+// Groups: people already riding together. You ask to join and everyone in it has to say yes,
+// or a group invites you and you say yes. Made up for the prototype; real accounts don't have groups yet.
+const GROUP_MAX = 6;
+function demoGroups(rest) {
+  if (state.account) return [];
+  if (state.groups) return state.groups;
+  // From the end of the list, so they're not the people already in the row above
+  const free = rest.filter(m => !state.waves[m.p.n] && !state.incoming[m.p.n] && !state.friends[m.p.n]).slice(-7);
+  if (free.length < 4) return (state.groups = []);
+  const make = (id, ms, status) => ({ id, names: ms.map(m => m.p.n), start: ms[0].o.start, at: ms[0].o.at, car: 2 + id % 3, status, yes: [], by: ms[0].p.n });
+  state.groups = [make(1, free.slice(0, 2), "open"), make(2, free.slice(2, 5), "open")];
+  if (free.length >= 7) state.groups.unshift(make(3, free.slice(5, 7), "invited"));
+  return state.groups;
+}
+const groupPeople = g => g.names.map(n => (findPerson(n) || {}).p).filter(Boolean);
+const andList = xs => xs.length <= 2 ? xs.join(" and ") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+function groupCard(g) {
+  const ps = groupPeople(g);
+  if (!ps.length) return "";
+  const who = andList(ps.map(p => esc(firstName(p.n)))), joined = g.status === "joined";
+  const houses = [...new Set(ps.map(p => houseOf(p.og)).filter(Boolean))];
+  const action = joined ? `<span class="pill-status good">You're in</span><span class="spacer"></span><button class="btn ghost small-btn" data-gleave="${g.id}">Leave</button>`
+    : g.status === "asked" ? `<span class="pill-status warn">Asked · waiting for ${ps.length - g.yes.length} of ${ps.length}</span>`
+    : g.status === "invited" ? `<button class="btn small-btn" data-gaccept="${g.id}">Join them</button><button class="btn ghost small-btn" data-gdecline="${g.id}">Not now</button>`
+    : ps.length >= GROUP_MAX ? `<span class="small muted">This group is full</span>`
+    : `<button class="btn small-btn" data-gask="${g.id}">Ask to join</button>`;
+  return `<article class="group-card${joined ? " joined" : ""}">
+    ${g.status === "invited" ? `<p class="small"><b>${esc(firstName(g.by))}</b> invited you to ride with them</p>` : ""}
+    <div class="group-top"><span class="faces">${ps.map(p => `<span class="face tone${toneOf(p.n)}${ring(p)}">${esc(p.n[0])}</span>`).join("")}${joined ? `<span class="face me">${esc((state.profile.name || "You")[0])}</span>` : ""}</span>
+      <div><b>${who}${joined ? " and you" : ""}</b><span class="small muted">${ps.length + (joined ? 1 : 0)} going · ${fmt(g.at)} at ${esc(g.start)} · carriage ${g.car}</span></div></div>
+    <div class="chips">${ps.some(sameOg) ? `<span class="tag same-og">Same OG as you</span>` : ""}${houses.map(h => `<span class="tag house-tag" style="--house:${HOUSES[h]}">${h}</span>`).join("")}</div>
+    <div class="actions">${action}</div>
+  </article>`;
+}
+function groupSheet() {
+  const g = (state.groups || []).find(x => x.id === state.gsheet);
+  if (!g) return "";
+  const ps = groupPeople(g);
+  return `<button class="gsheet-dim" data-gclose aria-label="Close"></button>
+  <section class="gsheet" role="dialog" aria-modal="true" aria-label="Ask to join">
+    <h2>Join ${andList(ps.map(p => esc(firstName(p.n))))}?</h2>
+    <p class="muted">Everyone in the group has to say yes. They'll see your name, OG and house.</p>
+    ${ps.map(p => `<div class="mem"><div class="avatar tone${toneOf(p.n)}${ring(p)}">${esc(p.n[0])}</div><div><b>${esc(p.n)}</b><br><span class="small muted">${esc(p.og || JC_SHORT)}</span></div><span class="small muted">will be asked</span></div>`).join("")}
+    <button class="btn" data-gsend="${g.id}">Send request</button>
+    <button class="btn ghost" data-gclose>Cancel</button>
+  </section>`;
+}
+// Prototype: the group says yes one by one
+function groupAnswers(g) {
+  g.names.forEach((n, k) => setTimeout(() => {
+    if (g.status !== "asked") return;
+    g.yes.push(n);
+    if (g.yes.length === g.names.length) {
+      g.status = "joined";
+      notify("You're in the group!", `${andList(g.names.map(firstName))} said yes. Meet at ${fmt(g.at)}, ${g.start}, carriage ${g.car}.`);
+      toast(`You're in! ${andList(g.names.map(firstName))} said yes.`);
+    }
+    if (state.step === 4 && !state.gsheet) render();
+  }, 1600 * (k + 1)));
+}
 // One person in the sideways row on Rides
 function railCard({ p, o, shared }) {
   const w = state.waves[p.n];
@@ -2417,6 +2500,7 @@ const screens = {
     const railPeople = rest.length > 1 && best ? rest.filter(m => m.p.n !== best.p.n) : rest;
     const showRail = railPeople.slice(0, 8);
     const isEmpty = state.account && !out.length && !others.length && !incoming.length;
+    const groups = onCommute ? demoGroups(rest) : [];
     // A row you tap to open or close, like "Waved at you": faces, then their names
     const row = (key, title, people, body, emptyText, hint) => {
       const open = state.openSec === key;
@@ -2448,6 +2532,8 @@ const screens = {
       <div class="rides-h"><b>On your ride</b>${rest.length ? `<button class="rides-all" data-sec="ride">${state.openSec === "ride" ? "Hide list" : "See all " + rest.length}</button>` : ""}</div>
       ${!rest.length ? empty : state.openSec === "ride" ? `<div class="list ride-list">${cards}</div>` : `
       <div class="rail" role="list">${showRail.map(railCard).join("")}${railPeople.length > showRail.length ? `<button class="rail-card more" data-sec="ride"><b>+${railPeople.length - showRail.length}</b><span>more</span></button>` : ""}</div>`}
+      ${groups.length ? `<section class="groups-sec"><div class="rides-h"><b>Groups you can join</b><span class="rides-count">${groups.length}</span></div>
+        ${groups.map(groupCard).join("")}</section>` : ""}
       ${row("waved", "Waved at you", incoming, incoming.map(m => card(m)).join(""),
           onCommute ? "Nobody yet. When someone on your ride waves at you, they show up here." : "Waves come in on your daily commute.",
           "They want to ride with you. \"Not now\" is private: they're never told.")}
@@ -3776,6 +3862,7 @@ const TOUR = [
   { title: "Welcome to Carriage", text: "Here's a quick look around. It takes 20 seconds." },
   { sel: ".best", title: "Your best match today", text: "The person on your train we think you'd click with most. Tap Wave to say hi, or Skip to see someone else." },
   { sel: ".rail", title: "On your ride", text: "Everyone taking your train at about your time. Swipe sideways to see more." },
+  { sel: ".groups-sec", title: "Groups you can join", text: "Some people already ride together. Ask to join and everyone in the group has to say yes. Groups can invite you too." },
   { sel: ".rides-home .fold.waved", title: "Waved at you", text: "People who said hi to you. Wave back and you can start chatting." },
   { sel: '.tabbar [data-tab="12"]', title: "Chats", text: "Once you both wave, chat here and agree where to meet on the platform." },
   { sel: '.tabbar [data-tab="8"]', title: "Met", text: "Everyone you've ridden with. Add them as friends after your ride." },
@@ -4130,7 +4217,7 @@ function render() {
   const from = oldBubble && oldBubble.getBoundingClientRect();
   shownStep = state.step;
   storyTimers.forEach(clearTimeout); storyTimers = [];
-  app.innerHTML = `<div class="screen${entering ? " enter" : ""}${state.dir === "back" ? " back-dir" : ""}">${screens[state.step]()}</div>${state.step >= 20 ? "" : tabBar()}${state.pick ? pickerOverlay() : ""}${state.tour != null ? tourOverlay() : ""}`;
+  app.innerHTML = `<div class="screen${entering ? " enter" : ""}${state.dir === "back" ? " back-dir" : ""}">${screens[state.step]()}</div>${state.step >= 20 ? "" : tabBar()}${state.pick ? pickerOverlay() : ""}${state.gsheet ? groupSheet() : ""}${state.tour != null ? tourOverlay() : ""}`;
   state.justOpened = null;
   const bubble = document.querySelector(".tab-bubble");
   if (from && bubble && bubble.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -4240,6 +4327,12 @@ app.addEventListener("click", e => {
   else if (d.tour !== undefined) { go(4); setTimeout(startTour, 450); }
   else if (d.tournext !== undefined) { if (state.tour >= state.tourSteps.length - 1) endTour(); else { state.tour++; render(); } }
   else if (d.tourskip !== undefined) endTour();
+  else if (d.gask) { state.gsheet = Number(d.gask); render(); }
+  else if (d.gclose !== undefined) { state.gsheet = null; render(); }
+  else if (d.gsend) { const g = state.groups.find(x => x.id === Number(d.gsend)); Object.assign(g, { status: "asked", yes: [] }); state.gsheet = null; render(); toast("Request sent. Everyone in the group has to say yes."); groupAnswers(g); }
+  else if (d.gaccept) { const g = state.groups.find(x => x.id === Number(d.gaccept)); g.status = "joined"; render(); toast(`You joined ${firstName(g.by)}'s group. See you at ${fmt(g.at)}!`); }
+  else if (d.gdecline) { state.groups = state.groups.filter(x => x.id !== Number(d.gdecline)); render(); toast("No worries. They won't be told."); }
+  else if (d.gleave) { const g = state.groups.find(x => x.id === Number(d.gleave)); Object.assign(g, { status: "open", yes: [] }); render(); toast("You left the group."); }
   else if (d.sgo) { haptic(); state.dir = "fwd"; story.slide = 0; go(Number(d.sgo)); }
   else if (d.sback !== undefined) { haptic(); state.dir = "back"; go(Number(d.sback)); }
   else if (d.spick) { story[d.spick] = d.val; haptic(); render(); }

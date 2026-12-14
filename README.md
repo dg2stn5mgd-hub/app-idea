@@ -135,3 +135,9 @@ After changing `src/carriage.html`, run `python3 prototype/build.py`, then `node
 Places are picked with a search (station, bus stop name, road or 5-digit stop number).
 
 It has about 300 made-up riders on every MRT line (a handful written by hand on the TEL, the rest generated with Singapore names, schools and jobs). On top of that, whatever route and time someone enters, the app adds made-up riders on every train and bus of it: mostly on the same train, a few a bit earlier or later, in the ages that person wants to meet, and often sharing one of their interests. So any route you demo, at any time of day, has people on it.
+
+## Tour, houses and groups (14 Dec)
+
+- **First-time tour**: right after sign-up, the screen dims and lights up one part at a time (best match, On your ride, Groups, Waved at you, then the Chats, Met and Me tabs) with one line on each. Skip anytime; replay from Me → How to use Carriage.
+- **Houses and OGs**: every rider shows their OG number, and a thin ring in their house colour round their photo (Nexus red, Jovia green, Cosmo blue, Yarra yellow). The house comes from the OG name, like "Cosmo OG 3".
+- **Groups you can join** (prototype only so far): on Rides, people already riding together. Ask to join and everyone in the group has to say yes; or a group invites you. Up to 6 people. Real accounts don't have groups yet: that needs server work.
