@@ -543,6 +543,20 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 /* The ride ticket, like a pass in Wallet */
 .ticket { border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); box-shadow: var(--shadow-float); border-top: 6px solid var(--match-fill); }
 .ticket .big { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+/* First-time tour: dims the screen and lights up one part at a time */
+.tour { position: fixed; inset: 0; z-index: 900; }
+.tour.no-spot { background: rgba(20, 18, 14, .55); }
+.tour-spot { position: fixed; border-radius: 24px; box-shadow: 0 0 0 9999px rgba(20, 18, 14, .55); pointer-events: none;
+  transition: top .35s var(--ease), left .35s var(--ease), width .35s var(--ease), height .35s var(--ease); }
+.tour.no-spot .tour-spot { display: none; }
+.tour-card { position: fixed; left: 0; right: 0; margin-inline: auto; width: min(340px, calc(100% - 32px)); background: var(--surface); color: var(--text);
+  border-radius: 22px; padding: 18px 18px 14px; box-shadow: var(--shadow-float); display: flex; flex-direction: column; gap: 6px; }
+.tour-card b { font-family: var(--font-display); font-size: 19px; color: var(--fg); letter-spacing: -0.02em; }
+.tour-card p { margin: 0; font-size: 15px; color: var(--text); }
+.tour-count { font-size: 12px; font-weight: 600; color: var(--accent); }
+.tour-btns { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.tour-skip { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 8px 4px; cursor: pointer; }
+.tour-next { width: auto; padding: 10px 22px; }
 .toast {
   position: fixed; left: 50%; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 800;
   background: var(--glass-dark); color: #fff; padding: 12px 18px; border-radius: 20px; font-size: 14.5px; font-weight: 500; max-width: min(380px, 90vw);
@@ -709,6 +723,8 @@ main.story { padding: 26px 22px 22px; gap: 22px; }
   .screen.enter > main > :nth-child(n+5) { animation-delay: .12s; }
   .picker { animation: rise .45s var(--ease) both; }
   .toast:not([hidden]) { animation: toast-in .45s var(--spring) both; }
+  .tour-card { animation: tour-in .35s var(--spring) both; }
+  @keyframes tour-in { from { opacity: 0; scale: .96; } }
   .nav-top, .nav-panel { animation: rise .5s var(--ease) both; }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
@@ -735,7 +751,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "13 Dec, 01:43";                 // when this version was made; build.py fills it in
+const BUILD = "14 Dec, 11:14";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -2564,6 +2580,7 @@ const screens = {
       ${accountCard()}
       <div class="group">
         ${row(ICONS.shield, "#8a6fb0", "Privacy and safety", "", `data-toast="Nobody sees your stations or time until you both wave. Only ${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX} can join, and they only meet each other. Ratings stay private."`)}
+        ${row(ICONS.help, "#3a7d8c", "How to use Carriage", "A quick look around the app", 'data-tour')}
         ${row(ICONS.share, "#e07a5f", "Tell a friend about Carriage", "", 'data-shareapp')}
       </div>
       <p class="small muted center">Carriage · version ${esc(BUILD)}</p>
@@ -3736,6 +3753,52 @@ const installed = window.matchMedia("(display-mode: standalone)").matches || nav
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; if (state.step === 4) render(); });
+// First-time tour: right after sign-up, light up each part of Rides and the tabs with a line on what it does
+const TOUR_DONE = "carriage-tour-done";
+const TOUR = [
+  { title: "Welcome to Carriage", text: "Here's a quick look around. It takes 20 seconds." },
+  { sel: ".best", title: "Your best match today", text: "The person on your train we think you'd click with most. Tap Wave to say hi, or Skip to see someone else." },
+  { sel: ".rail", title: "On your ride", text: "Everyone taking your train at about your time. Swipe sideways to see more." },
+  { sel: ".rides-home .fold.waved", title: "Waved at you", text: "People who said hi to you. Wave back and you can start chatting." },
+  { sel: '.tabbar [data-tab="12"]', title: "Chats", text: "Once you both wave, chat here and agree where to meet on the platform." },
+  { sel: '.tabbar [data-tab="8"]', title: "Met", text: "Everyone you've ridden with. Add them as friends after your ride." },
+  { sel: '.tabbar [data-tab="10"]', title: "Me", text: "Change your stations, leaving time and interests anytime. You can replay this tour from here too." },
+];
+function startTour() {
+  if (state.step !== 4) return;
+  state.tourSteps = TOUR.filter(t => !t.sel || document.querySelector(t.sel));
+  state.tour = 0; render();
+}
+function endTour() { state.tour = null; store(TOUR_DONE, "1"); render(); }
+function tourOverlay() {
+  const steps = state.tourSteps, t = steps[state.tour], last = state.tour === steps.length - 1;
+  return `<div class="tour" role="dialog" aria-modal="true" aria-label="How to use Carriage">
+    <div class="tour-spot"></div>
+    <div class="tour-card">
+      <span class="tour-count">${state.tour + 1} of ${steps.length}</span>
+      <b>${t.title}</b><p>${t.text}</p>
+      <div class="tour-btns">${last ? "<span></span>" : '<button class="tour-skip" data-tourskip>Skip</button>'}<button class="btn tour-next" data-tournext>${last ? "Got it" : state.tour ? "Next" : "Show me"}</button></div>
+    </div></div>`;
+}
+function placeTour(scroll) {
+  const box = document.querySelector(".tour"); if (!box) return;
+  const t = state.tourSteps[state.tour], el = t.sel && document.querySelector(t.sel);
+  const card = box.querySelector(".tour-card"), spot = box.querySelector(".tour-spot");
+  box.classList.toggle("no-spot", !el);
+  card.style.top = card.style.bottom = "";
+  if (!el) { card.style.top = Math.max(12, (innerHeight - card.offsetHeight) / 2) + "px"; return; }
+  if (scroll && !el.closest(".tabbar")) el.scrollIntoView({ block: "center" });
+  const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
+  const left = Math.max(4, r.left - pad), right = Math.min(vw - 4, r.right + pad);
+  Object.assign(spot.style, { top: r.top - pad + "px", left: left + "px", width: right - left + "px", height: r.height + pad * 2 + "px" });
+  if (r.top + r.height / 2 > vh / 2) card.style.bottom = vh - r.top + pad + 12 + "px";
+  else card.style.top = r.bottom + pad + 12 + "px";
+  const c = card.getBoundingClientRect();    // a tall part, or one at the very edge: keep the card on screen
+  if (c.top < 12) { card.style.bottom = ""; card.style.top = "12px"; }
+  else if (c.bottom > vh - 12) { card.style.top = ""; card.style.bottom = "12px"; }
+}
+addEventListener("scroll", () => { if (state.tour != null) placeTour(false); }, { passive: true });
+addEventListener("resize", () => { if (state.tour != null) placeTour(false); });
 const tipHidden = () => { try { return localStorage.getItem("carriage-hide-install") === "1"; } catch (e) { return false; } };
 function installTip() {
   if (!onWebsite || installed || tipHidden() || state.tipClosed) return "";
@@ -4024,6 +4087,7 @@ async function sendSafety(reporting) {
 
 const BACK = `<svg class="chev-back" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Back`;
 const ICONS = {
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 16.8v.2"/>',
   map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/>',
   rides: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4m6 4-2-4"/><circle cx="9" cy="14" r=".5"/><circle cx="15" cy="14" r=".5"/>',
   waves: '<path d="M7 11V6a1.5 1.5 0 0 1 3 0v5m0-1V4.5a1.5 1.5 0 0 1 3 0V10m0-.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 14.5a1.5 1.5 0 0 1 2.5-1.7L7 13.5"/>',
@@ -4049,7 +4113,7 @@ function render() {
   const from = oldBubble && oldBubble.getBoundingClientRect();
   shownStep = state.step;
   storyTimers.forEach(clearTimeout); storyTimers = [];
-  app.innerHTML = `<div class="screen${entering ? " enter" : ""}${state.dir === "back" ? " back-dir" : ""}">${screens[state.step]()}</div>${state.step >= 20 ? "" : tabBar()}${state.pick ? pickerOverlay() : ""}`;
+  app.innerHTML = `<div class="screen${entering ? " enter" : ""}${state.dir === "back" ? " back-dir" : ""}">${screens[state.step]()}</div>${state.step >= 20 ? "" : tabBar()}${state.pick ? pickerOverlay() : ""}${state.tour != null ? tourOverlay() : ""}`;
   state.justOpened = null;
   const bubble = document.querySelector(".tab-bubble");
   if (from && bubble && bubble.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -4064,6 +4128,7 @@ function render() {
   if (state.step === 30) mountNav(); else if (state.navi) stopNav();
   if (state.pick) document.getElementById("pickq").focus();
   if (state.step >= 50 && state.step <= 63) mountStory();
+  if (state.tour != null) placeTour(true);
   state.dir = null;
   syncAccount();
 }
@@ -4154,7 +4219,10 @@ app.addEventListener("click", e => {
     go(28);
   }
   else if (d.weekday) { state.days.has(d.weekday) ? state.days.delete(d.weekday) : state.days.add(d.weekday); render(); }
-  else if (d.finish !== undefined) { Object.assign(state, state.commute, { nav: { ...state.commute } }); if (!state.account) seedDemoHistory(); go(4); toast("Welcome to Carriage!"); }
+  else if (d.finish !== undefined) { Object.assign(state, state.commute, { nav: { ...state.commute } }); if (!state.account) seedDemoHistory(); go(4); if (stored(TOUR_DONE)) toast("Welcome to Carriage!"); else setTimeout(startTour, 450); }
+  else if (d.tour !== undefined) { go(4); setTimeout(startTour, 450); }
+  else if (d.tournext !== undefined) { if (state.tour >= state.tourSteps.length - 1) endTour(); else { state.tour++; render(); } }
+  else if (d.tourskip !== undefined) endTour();
   else if (d.sgo) { haptic(); state.dir = "fwd"; story.slide = 0; go(Number(d.sgo)); }
   else if (d.sback !== undefined) { haptic(); state.dir = "back"; go(Number(d.sback)); }
   else if (d.spick) { story[d.spick] = d.val; haptic(); render(); }

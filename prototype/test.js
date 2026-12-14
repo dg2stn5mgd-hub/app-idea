@@ -85,6 +85,14 @@ const assert = require('assert');
   for (const x of ['K-drama', 'Fitness', 'Reading']) await p.click(`[data-interest="${x}"]`);
   await p.click('[data-obnext="25"]'); await p.click('[data-obnext="26"]'); await p.check('#ob-agree'); await p.click('[data-obnext="27"]'); await p.click('[data-finish]');
   assert.match(await txt('main'), /Waved at you/);
+  // The first-time tour lights up each part of Rides, then the tabs
+  await p.waitForSelector('.tour-card');
+  const seen = [];
+  for (let i = 0; i < 10 && await p.$('.tour'); i++) { seen.push(await txt('.tour-card b')); await p.click('[data-tournext]'); }
+  assert.deepEqual(seen, ['Welcome to Carriage', 'Your best match today', 'On your ride', 'Waved at you', 'Chats', 'Met', 'Me']);
+  assert.equal(await p.evaluate(() => localStorage.getItem('carriage-tour-done')), '1');
+  await p.click('[data-tab="10"]'); await p.click('[data-tour]'); await p.waitForSelector('.tour-card');
+  await p.click('[data-tourskip]'); assert.equal(await p.$('.tour'), null, 'the tour can be replayed from Me, and skipped');
   await p.click('[data-tab="10"]'); assert.match(await txt('main'), /Issac/);
   const ages = await p.evaluate(() => findMatches(state.commute).out.map(m => m.p.a));
   assert.ok(ages.length && ages.every(a => a >= 16 && a <= 18), 'everyone on the ride is a JC student aged 16-18');
@@ -225,6 +233,7 @@ const assert = require('assert');
   assert.match(await sp.textContent('main'), /Saved to Carriage/);
   assert.equal(await sp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-1');
   await sp.click('[data-finish]');
+  await sp.waitForSelector('.tour-card'); await sp.click('[data-tourskip]');
   // A real account sees the real students on its train, and none of the demo's made-up people
   await sp.waitForFunction(() => typeof state !== 'undefined' && (state.riders || []).length === 2);
   assert.match((await sp.textContent('main')).replace(/\s+/g, ' '), /Waved at you ?1 B Bea · Cosmo OG 3 .*A bit earlier or later ?1 B Bea · Nexus OG 1/);
@@ -458,4 +467,4 @@ const assert = require('assert');
   assert.deepEqual(errors, []);
   console.log('All app checks passed.');
   await b.close();
-})().catch(e => { console.log('FAILED:', e.message); process.exit(1); });
+})().catch(e => { console.log('FAILED:', e.message.split('\n')[0], (e.stack.match(/test.js:\d+/g) || []).join(' ')); process.exit(1); });
