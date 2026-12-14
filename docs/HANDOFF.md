@@ -128,3 +128,5 @@ The user runs two Claude chats on this same branch. To avoid clashing:
 ## Other pending ideas
 - Redesign for a more professional look (the user's next priority after Singpass).
 - Real backend (accounts, matching between real users, push notifications), school buy-in, launch plan. See the "what else do I need" discussion summarized in README.
+
+- **Station-to-station times (14 Dec).** Train rides no longer use a flat 2 min per stop. `hopMin(line, i)` works out each gap from the real distance between the two stations (average of their exits in `EXITS`), the line's top speed (`LINE_SPEED`), 1 m/s² speeding up and slowing down, track 20% longer than a straight line, and 40 s at the platform. Whole lines come out close to published end-to-end times (NSL 65 min, NEL 33, DTL 67, CCL 56). Interchanges stay 5 min. The server matches on the times each phone sends, so accounts pick up the new times the next time the app syncs. Also new today: the first-time tour, house colour rings and OG pills, and demo-only Groups (see README).
