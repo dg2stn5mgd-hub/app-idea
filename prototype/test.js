@@ -89,16 +89,18 @@ const assert = require('assert');
   await p.waitForSelector('.tour-card');
   const seen = [];
   for (let i = 0; i < 10 && await p.$('.tour'); i++) { seen.push(await txt('.tour-card b')); await p.click('[data-tournext]'); }
-  assert.deepEqual(seen, ['Welcome to Carriage', 'Your best match today', 'On your ride', 'Groups you can join', 'Waved at you', 'Chats', 'Met', 'Me']);
+  assert.deepEqual(seen, ['Welcome to Carriage', 'Your best match today', 'On your ride', 'Waved at you', 'Groups you can join', 'Chats', 'Met', 'Me']);
   assert.equal(await p.evaluate(() => localStorage.getItem('carriage-tour-done')), '1');
   await p.click('[data-tab="10"]'); await p.click('[data-tour]'); await p.waitForSelector('.tour-card');
   await p.click('[data-tourskip]'); assert.equal(await p.$('.tour'), null, 'the tour can be replayed from Me, and skipped');
   // Groups: ask to join, everyone has to say yes; a group can invite you
+  assert.equal(await p.$('.group-card'), null, 'groups start folded');
+  await p.click('[data-sec="groups"]');
   assert.ok((await p.$$('.group-card')).length >= 2, 'groups you can join are on Rides');
   assert.ok(await p.$('.group-card .house-tag'), 'groups show their houses');
   await p.click('[data-gask]'); await p.waitForSelector('.gsheet');
   assert.match(await txt('.gsheet'), /Everyone in the group has to say yes/);
-  await p.click('.gsheet [data-gsend]'); assert.match(await txt('.groups-sec'), /Asked · waiting for \d of \d/);
+  await p.click('.gsheet [data-gsend]'); assert.match(await txt('.fold.groups'), /Asked · waiting for \d of \d/);
   await p.waitForFunction(() => state.groups.some(g => g.status === 'joined'), null, { timeout: 15000 });
   await p.waitForSelector('.group-card.joined'); assert.match(await txt('.group-card.joined'), /and you.*You're in/);
   if (await p.$('[data-gaccept]')) { await p.click('[data-gaccept]'); assert.equal((await p.$$('.group-card.joined')).length, 2, 'accepting an invite joins the group'); }

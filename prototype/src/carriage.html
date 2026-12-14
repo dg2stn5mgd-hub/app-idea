@@ -583,7 +583,7 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .og-pill { display: inline-flex; align-items: center; gap: 4px; align-self: center; font-size: 11px; font-weight: 700; color: var(--fg); background: var(--fill); padding: 2px 8px; border-radius: 999px; }
 .og-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--house); }
 /* Groups: people already riding together that you can ask to join */
-.groups-sec { display: flex; flex-direction: column; gap: 10px; }
+.fold.groups .fold-body { gap: 10px; }
 .group-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .group-card.joined { box-shadow: var(--shadow), inset 0 0 0 1.5px rgba(47, 107, 79, .45); }
 .group-card .actions { display: flex; gap: 10px; align-items: center; }
@@ -2549,11 +2549,11 @@ const screens = {
       <div class="rides-h"><b>On your ride</b>${rest.length ? `<button class="rides-all" data-sec="ride">${state.openSec === "ride" ? "Hide list" : "See all " + rest.length}</button>` : ""}</div>
       ${!rest.length ? empty : state.openSec === "ride" ? `<div class="list ride-list">${cards}</div>` : `
       <div class="rail" role="list">${showRail.map(railCard).join("")}${railPeople.length > showRail.length ? `<button class="rail-card more" data-sec="ride"><b>+${railPeople.length - showRail.length}</b><span>more</span></button>` : ""}</div>`}
-      ${groups.length ? `<section class="groups-sec"><div class="rides-h"><b>Groups you can join</b><span class="rides-count">${groups.length}</span></div>
-        ${groups.map(groupCard).join("")}</section>` : ""}
       ${row("waved", "Waved at you", incoming, incoming.map(m => card(m)).join(""),
           onCommute ? "Nobody yet. When someone on your ride waves at you, they show up here." : "Waves come in on your daily commute.",
           "They want to ride with you. \"Not now\" is private: they're never told.")}
+      ${groups.length ? row("groups", "Groups you can join", groups.map(g => { const ps = groupPeople(g); return { p: { n: ps[0] ? firstName(ps[0].n) + "'s group" : "A group", og: ps[0] ? ps[0].og : "" } }; }),
+          groups.map(groupCard).join(""), "", "People already riding together. Everyone in a group has to say yes before you join.") : ""}
       ${row("later", "A bit earlier or later", others, others.map(m => card(m, true)).join(""), "Nobody else on your route this morning.",
           `They ride your route outside your ${state.window}-minute window. Wave if you'd leave a bit earlier or later.`)}
       <p class="small muted center rides-foot">Only the part of the ride you share is shown. Waves last 7 days.</p>`}
@@ -3879,8 +3879,8 @@ const TOUR = [
   { title: "Welcome to Carriage", text: "Here's a quick look around. It takes 20 seconds." },
   { sel: ".best", title: "Your best match today", text: "The person on your train we think you'd click with most. Tap Wave to say hi, or Skip to see someone else." },
   { sel: ".rail", title: "On your ride", text: "Everyone taking your train at about your time. Swipe sideways to see more." },
-  { sel: ".groups-sec", title: "Groups you can join", text: "Some people already ride together. Ask to join and everyone in the group has to say yes. Groups can invite you too." },
   { sel: ".rides-home .fold.waved", title: "Waved at you", text: "People who said hi to you. Wave back and you can start chatting." },
+  { sel: ".rides-home .fold.groups", title: "Groups you can join", text: "Some people already ride together. Tap to see them, ask to join, and everyone in the group has to say yes." },
   { sel: '.tabbar [data-tab="12"]', title: "Chats", text: "Once you both wave, chat here and agree where to meet on the platform." },
   { sel: '.tabbar [data-tab="8"]', title: "Met", text: "Everyone you've ridden with. Add them as friends after your ride." },
   { sel: '.tabbar [data-tab="10"]', title: "Me", text: "Change your stations, leaving time and interests anytime. You can replay this tour from here too." },
