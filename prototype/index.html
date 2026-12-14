@@ -601,6 +601,12 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .og-code { text-transform: uppercase; letter-spacing: 0.25em; }
 .og-ok { color: var(--accent); font-weight: 600; }
 .og-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); margin-top: 1px; }
+/* House colour: a thin ring round the photo, and a dot by the OG number. Subtle on purpose. */
+.avatar.house { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 5px var(--house); }
+.best .avatar.house { box-shadow: 0 0 0 2.5px #3a7c5b, 0 0 0 5px var(--house); }
+.face.house { border-color: var(--house); }
+.og-pill { display: inline-flex; align-items: center; gap: 4px; align-self: center; font-size: 11px; font-weight: 700; color: var(--fg); background: var(--fill); padding: 2px 8px; border-radius: 999px; }
+.og-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--house); }
 .tag.same-og { background: rgba(224, 122, 95, .16); color: #b5583d; font-weight: 600; }
 .empty-card { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 26px 20px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .empty-card .empty-ico { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
@@ -775,7 +781,7 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "14 Dec, 11:14";                 // when this version was made; build.py fills it in
+const BUILD = "14 Dec, 11:23";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
@@ -964,12 +970,24 @@ const GEN = {};
 
 // Everyone made up is a JC1 at the same school too, aged 16–18
 const jcLevel = () => "JC1";
+// NYJC's four houses. An OG is named after its house, like "Cosmo OG 3".
+const HOUSES = { Nexus: "#d0574e", Jovia: "#4f9a5f", Cosmo: "#4a7fc1", Yarra: "#e0ae2e" };
+const houseOf = og => { const m = /^(nexus|jovia|cosmo|yarra)\b/i.exec(og || ""); return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : ""; };
+const ogNo = og => { const m = /\bOG\s*(\d+)/i.exec(og || ""); return m ? "OG " + m[1] : ""; };
+const ring = p => { const h = houseOf(p.og); return h ? ` house" style="--house:${HOUSES[h]}` : ""; };    // goes inside class="…"
+const DEMO_OG = "Cosmo OG 3", DEMO_SAME_OG = ["Wei Ling", "Mei Xuan", "Rachel"];
+// Made-up people get a made-up OG from their name: about 1 in 10 of them is in yours
+function demoOg(n) {
+  const h = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return DEMO_SAME_OG.includes(n) || h % 10 === 0 ? DEMO_OG : `${Object.keys(HOUSES)[(h >>> 3) % 4]} OG ${1 + (h >>> 6) % 10}`;
+}
 (function makeJC() {
   const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const ROLE = /^(Sec \d|JC\d|Poly Y\d|ITE Y\d|Uni Y\d|NS man|Intern|Nurse|Engineer|Designer|Teacher|Accountant|Barista|Analyst|Works near [^·]+?)( · |, )/;
   for (const p of [...PEOPLE, ...MET]) {
     const adult = p.a < JC_MIN || p.a > JC_MAX, h = hash(p.n);
     if (adult) p.a = JC_MIN + h % 3;
+    p.og = demoOg(p.n);
     const lvl = jcLevel(p.a, (h % 100) / 100);
     if (ROLE.test(p.bio)) p.bio = p.bio.replace(ROLE, lvl + "$2");
     else if (adult) p.bio = `${lvl} · ${GEN.ABOUT[p.i[0]] || "always on this train"}`;
@@ -1001,7 +1019,7 @@ const state = {
   questions: new Set(["What are you into right now?", "Dream car or dream trip?"]),
   answers: { "What are you into right now?": "Reading about index funds", "Dream car or dream trip?": "Nissan GT-R" },
   skipBest: [], fb: null, friends: {}, theySayNo: false, fromMet: false, done: {}, mapWhole: false, showAll: false,
-  profile: { ogCode: "", og: "", phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
+  profile: { ogCode: "", og: START_AS === "new" ? "" : DEMO_OG, phone: "", otp: "", name: "", birthday: "", gender: "", schoolType: "Junior college", school: JC_NAME, bio: "", photo: "", verified: null },
   spError: "",
   days: new Set(["Mon","Tue","Wed","Thu","Fri"]), agree: false,
   chatWith: null, draft: "", openSec: null, openMet: null, waveTrip: {},
@@ -1339,7 +1357,7 @@ function seedRiders(leg) {
     for (let x = ints.length - 1; x > 0; x--) { const y = Math.floor(rnd() * (x + 1)); [ints[x], ints[y]] = [ints[y], ints[x]]; }
     const role = jcLevel(age, rnd());
     const place = i => bus ? "B:" + PAT[leg.line][i] : nameOf(leg.line, i);
-    PEOPLE.push({ n, a: age, from: place(s0), to: place(e0), t: fmt(at), i: ints,
+    PEOPLE.push({ n, a: age, og: demoOg(n), from: place(s0), to: place(e0), t: fmt(at), i: ints,
       bio: `${role}${bus ? " · takes bus " + svcOf(leg.line) : ""} · ${GEN.ABOUT[ints[0]]}`, gen: true, leg: { line: leg.line, s: s0, e: e0 } });
   }
 }
@@ -1383,7 +1401,7 @@ function seedDemoHistory() {
   ];
   state.metDemo = plan.map(x => {
     const n = fresh(), ints = [first, ...INTERESTS.filter(i => i !== first).sort(() => rnd() - 0.5).slice(0, 2)];
-    const m = { ...x, n, a: age(), i: ints, bio: GEN.ABOUT[ints[0]], met: true,
+    const m = { ...x, n, a: age(), og: demoOg(n), i: ints, bio: GEN.ABOUT[ints[0]], met: true,
       from: state.commute.from, to: state.commute.to, t: state.commute.time,
       handle: "@" + n.split(" ")[0].toLowerCase().replace(/\s+/g, "") + Math.floor(10 + rnd() * 89) };
     PEOPLE.push(m);
@@ -2183,7 +2201,7 @@ const sameOg = p => !!(p.og && state.profile.og && p.og === state.profile.og);
 function whoRow(p) {
   const ogText = p.og && !p.n.includes(p.og) ? esc(p.og) : "";     // two people with the same name already have it in their name
   const og = ogText || sameOg(p) ? `<span class="og-line">${ogText}${sameOg(p) ? ` <span class="tag same-og">Same OG as you</span>` : ""}</span>` : "";
-  return `<div class="who"><div class="avatar">${esc(p.n[0])}</div>
+  return `<div class="who"><div class="avatar${ring(p)}">${esc(p.n[0])}</div>
     <div class="meta"><h3>${esc(p.n)}, ${p.a}</h3>${og}${p.bio ? `<p class="small muted">${esc(p.bio)}</p>` : ""}</div></div>`;
 }
 // A real account starts with nobody: say so kindly, and how to change it
@@ -2241,8 +2259,8 @@ function bestCard({ p, o, shared }) {
   const why = [sameOg(p) ? "Same OG" : "", ...shared.slice(0, 2), o.diff === 0 ? "Same train" : `${o.stops} stops together`].filter(Boolean);
   return `<section class="best">
     <span class="best-label">Your best match today</span>
-    <div class="best-who"><div class="avatar big tone${toneOf(p.n)}">${esc(p.n[0])}</div>
-      <div><b class="best-name">${esc(p.n)}, ${p.a}</b><span>With you from ${esc(o.start)} · ${fmt(o.at)}</span></div></div>
+    <div class="best-who"><div class="avatar big tone${toneOf(p.n)}${ring(p)}">${esc(p.n[0])}</div>
+      <div><b class="best-name">${esc(p.n)}, ${p.a}</b><span>${p.og && !p.n.includes(p.og) ? esc(p.og) + " ·" : "With you from"} ${esc(o.start)} · ${fmt(o.at)}</span></div></div>
     <div class="best-why">${why.map(x => `<span>${esc(x)}</span>`).join("")}</div>
     ${p.bio ? `<p class="best-bio">${esc(p.bio)}</p>` : ""}
     <div class="best-acts">${state.incoming[p.n]
@@ -2261,8 +2279,8 @@ function railCard({ p, o, shared }) {
     : w === "sent" ? `<span class="rail-state">Waiting</span>`
     : `<button class="rail-btn" data-wave="${esc(p.n)}">Wave</button>`;
   return `<article class="rail-card" role="listitem">
-    <div class="avatar big tone${toneOf(p.n)}">${esc(p.n[0])}</div>
-    <b>${esc(firstName(p.n))}</b>
+    <div class="avatar big tone${toneOf(p.n)}${ring(p)}">${esc(p.n[0])}</div>
+    <b>${esc(firstName(p.n))}</b>${ogNo(p.og) ? `<span class="og-pill" style="--house:${HOUSES[houseOf(p.og)] || "var(--muted)"}">${ogNo(p.og)}</span>` : ""}
     <span class="small muted">From ${esc(o.start)}</span>
     ${sameOg(p) ? `<span class="tag same-og">Same OG</span>` : `<span class="rail-tags">${tags.map(esc).join(" · ")}</span>`}
     ${action}
@@ -2409,7 +2427,7 @@ const screens = {
     const pending = metList().filter(m => metStatus(m).status === "feedback" || m.toRate);
     // A heading you tap to open or close: title, how many, and their initials at a glance
     const fold = (key, title, hint, people, body, empty) => {
-      const open = state.openSec === key, faces = people.slice(0, 5).map(m => `<span class="face">${esc(m.p.n[0])}</span>`).join("");
+      const open = state.openSec === key, faces = people.slice(0, 5).map(m => `<span class="face${ring(m.p)}">${esc(m.p.n[0])}</span>`).join("");
       return `<section class="fold ${key}${open ? " open" : ""}${open && state.justOpened === key ? " anim" : ""}">
         <button class="fold-head" data-sec="${key}" aria-expanded="${open}">
           <span class="fold-title"><b>${title}</b><span class="count">${people.length}</span></span>
@@ -2433,7 +2451,7 @@ const screens = {
       return `<div class="rides-h"><b>${title}</b>${people.length ? `<span class="rides-count ${key}">${people.length}</span>` : ""}</div>
       <section class="fold ${key}${open ? " open" : ""}${open && state.justOpened === key ? " anim" : ""}">
         <button class="fold-head" data-sec="${key}" aria-expanded="${open}">
-          ${people.length ? `<span class="faces">${people.slice(0, 3).map(m => `<span class="face tone${toneOf(m.p.n)}">${esc(m.p.n[0])}</span>`).join("")}</span>` : ""}
+          ${people.length ? `<span class="faces">${people.slice(0, 3).map(m => `<span class="face tone${toneOf(m.p.n)}${ring(m.p)}">${esc(m.p.n[0])}</span>`).join("")}</span>` : ""}
           <span class="fold-names">${text}</span>
           <span class="chev" aria-hidden="true">›</span>
         </button>
@@ -3220,7 +3238,7 @@ async function checkOgCode() {
   if (pf.og && !state.codeError) { go(obNext(29)); return; }        // already checked
   if (!CODE_SHAPE.test(code)) { state.codeError = "Type the 8-letter code your OGL gave you. It looks like ABCD-2345."; render(); return; }
   if (!accountsOn()) {    // the demo can't reach Carriage: any code that looks right will do
-    Object.assign(pf, { ogCode: code, og: "Demo OG", school: JC_NAME }); state.codeError = "";
+    Object.assign(pf, { ogCode: code, og: DEMO_OG, school: JC_NAME }); state.codeError = "";
     toast("Demo: codes are checked on the real website."); go(obNext(29)); return;
   }
   state.codeChecking = true; state.codeError = ""; render();

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carriage: houses, OGs and groups (sample)</title>
+<style>
+:root{--bg:#faf6ee;--surface:#fff;--fill:rgba(43,42,38,.06);--fg:#2b2a26;--text:#3d3b35;--muted:#7d776b;
+--accent:#2f6b4f;--accent-soft:rgba(47,107,79,.12);--shadow:0 1px 2px rgba(60,50,30,.05),0 8px 24px rgba(60,50,30,.07);
+--nexus:#d0574e;--jovia:#4f9a5f;--cosmo:#4a7fc1;--yarra:#e0ae2e;
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font);background:#e9e3d6;color:var(--text);padding:28px;display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}.label{font-weight:700;color:var(--fg);font-size:15px}.label.pick{color:var(--accent)}
+.phone{width:375px;height:812px;background:var(--bg);border-radius:44px;box-shadow:0 20px 50px rgba(60,50,30,.25);overflow:hidden;position:relative}
+.screen{padding:52px 18px 100px;display:flex;flex-direction:column;gap:12px}
+.av{border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;background:linear-gradient(160deg,#cbb998,#a8967a)}
+.t2{background:linear-gradient(160deg,#d6b48e,#b08a63)}.t3{background:linear-gradient(160deg,#bfb39b,#948770)}.t4{background:linear-gradient(160deg,#c4a98a,#9c8263)}
+.best{border-radius:26px;padding:16px;color:#fff;background:linear-gradient(150deg,#2f6b4f,#3f8462 60%,#4f9a73);box-shadow:0 10px 26px rgba(47,107,79,.28)}
+.best small{font-size:11px;font-weight:700;letter-spacing:.06em;opacity:.85}
+.who{display:flex;gap:12px;align-items:center;margin:10px 0}.who .av{width:54px;height:54px;font-size:20px}
+.who b{font-size:20px;display:block}.who span{font-size:13px;opacity:.85}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12px;font-weight:600;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:99px}
+.btns{display:flex;gap:8px;margin-top:12px}.btns i{flex:1;font-style:normal;text-align:center;background:#fff;color:var(--accent);font-weight:700;padding:11px;border-radius:99px;font-size:15px}
+.btns u{text-decoration:none;background:rgba(255,255,255,.18);padding:11px 16px;border-radius:99px;font-weight:700;font-size:15px}
+.h{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}.h b{font-size:17px;color:var(--fg)}.h span{font-size:13px;color:var(--accent);font-weight:700}
+.rail{display:flex;gap:10px;overflow:hidden;margin:0 -18px;padding:2px 18px 6px}
+.card{flex:none;width:120px;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:14px 10px 12px;text-align:center;position:relative;overflow:hidden}
+.card .av{width:56px;height:56px;font-size:19px;margin:0 auto 8px}
+.card .n{font-weight:700;color:var(--fg);font-size:15px}.card .m{font-size:11.5px;color:var(--muted);margin-top:2px}
+.card .w{margin-top:9px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;padding:7px;border-radius:99px}
+/* A: dot + text */
+.hl{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--muted);margin-top:3px}
+.hl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.best .hl{color:#fff;opacity:.9;font-size:13px}
+/* B: ring */
+.ring{box-shadow:0 0 0 2.5px var(--surface),0 0 0 5px var(--c)}
+.best .ring{box-shadow:0 0 0 2.5px #3f8462,0 0 0 5px var(--c)}
+.og{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--fg);background:var(--fill);padding:3px 8px;border-radius:99px}
+.og i{font-style:normal;color:var(--c)}
+/* C: stripe */
+.stripe::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--c)}
+.nexus{--c:var(--nexus)}.jovia{--c:var(--jovia)}.cosmo{--c:var(--cosmo)}.yarra{--c:var(--yarra)}
+.row{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:13px 15px;display:flex;align-items:center;gap:10px}
+.row .faces{display:flex}.row .faces .av{width:32px;height:32px;font-size:12px;margin-left:-8px;border:2px solid #fff}.row .faces .av:first-child{margin-left:0}
+.row .t{flex:1;font-size:13.5px}.row .t b{color:var(--fg)}
+/* groups */
+.group{background:var(--surface);border-radius:22px;box-shadow:var(--shadow);padding:14px 15px;display:flex;flex-direction:column;gap:10px}
+.gtop{display:flex;align-items:center;gap:10px}.gtop .faces{display:flex}
+.gtop .faces .av{width:38px;height:38px;font-size:14px;margin-left:-6px}.gtop .faces .av:first-child{margin-left:0}
+.gtop .faces .ring{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+.gt{flex:1}.gt b{display:block;color:var(--fg);font-size:15px}.gt span{font-size:12.5px;color:var(--muted)}
+.gtags{display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:3px 9px;border-radius:99px}
+.tag.q{color:var(--muted);background:var(--fill)}
+.gbtn{background:var(--accent);color:#fff;font-weight:700;font-size:14px;padding:10px;border-radius:99px;text-align:center}
+.gbtn.wait{background:var(--fill);color:var(--muted)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;box-shadow:0 -10px 30px rgba(60,50,30,.18);padding:20px 20px 34px;display:flex;flex-direction:column;gap:12px}
+.dim{position:absolute;inset:0;background:rgba(20,18,14,.4)}
+.sheet h3{color:var(--fg);font-size:19px}.sheet p{font-size:14px;color:var(--muted)}
+.mem{display:flex;align-items:center;gap:10px;font-size:14px}.mem .av{width:34px;height:34px;font-size:13px}.mem b{color:var(--fg)}.mem span{margin-left:auto;font-size:12.5px;font-weight:700}
+.ok{color:var(--accent)}.pend{color:var(--muted)}
+.tabs{position:absolute;left:12px;right:12px;bottom:14px;height:62px;background:rgba(255,252,246,.94);border-radius:26px;box-shadow:0 8px 24px rgba(60,50,30,.12);display:flex;justify-content:space-around;align-items:center;font-size:11px;font-weight:600;color:var(--fg)}
+</style></head><body>
+
+<!-- A -->
+<div class="col"><div class="label">A · dot + "Cosmo OG 3"</div><div class="phone"><div class="screen">
+  <div class="best"><small>YOUR BEST MATCH TODAY</small>
+    <div class="who"><div class="av">C</div><div><b>Clarissa, 17</b><span class="hl cosmo">Cosmo · OG 3</span><br><span>With you from Marine Terrace · 07:49</span></div></div>
+    <div class="chips"><span class="chip">Same OG</span><span class="chip">Investing</span><span class="chip">16 stops together</span></div>
+    <div class="btns"><i>Wave at Clarissa</i><u>Skip</u></div></div>
+  <div class="h"><b>On your ride</b><span>See all 33</span></div>
+  <div class="rail">
+    <div class="card"><div class="av t2">R</div><div class="n">Rizwan</div><span class="hl nexus">Nexus · OG 7</span><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card"><div class="av t3">K</div><div class="n">Kavya</div><span class="hl jovia">Jovia · OG 2</span><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card"><div class="av t4">D</div><div class="n">Divya</div><span class="hl yarra">Yarra · OG 5</span><div class="m">From Bayshore</div><div class="w">Wave</div></div>
+  </div>
+</div><div class="tabs"><span>Rides</span><span>Chats</span><span>Met</span><span>Me</span></div></div></div>
+
+<!-- B -->
+<div class="col"><div class="label pick">B · house ring + OG pill ← my pick</div><div class="phone"><div class="screen">
+  <div class="best"><small>YOUR BEST MATCH TODAY</small>
+    <div class="who"><div class="av ring cosmo">C</div><div><b>Clarissa, 17</b><span>Cosmo OG 3 · from Marine Terrace · 07:49</span></div></div>
+    <div class="chips"><span class="chip">Same OG</span><span class="chip">Investing</span><span class="chip">16 stops together</span></div>
+    <div class="btns"><i>Wave at Clarissa</i><u>Skip</u></div></div>
+  <div class="h"><b>On your ride</b><span>See all 33</span></div>
+  <div class="rail">
+    <div class="card"><div class="av t2 ring nexus">R</div><div class="n">Rizwan</div><span class="og nexus"><i>●</i> OG 7</span><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card"><div class="av t3 ring jovia">K</div><div class="n">Kavya</div><span class="og jovia"><i>●</i> OG 2</span><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card"><div class="av t4 ring yarra">D</div><div class="n">Divya</div><span class="og yarra"><i>●</i> OG 5</span><div class="m">From Bayshore</div><div class="w">Wave</div></div>
+  </div>
+  <div class="row"><div class="faces"><div class="av ring nexus">H</div><div class="av t2 ring cosmo">M</div></div><div class="t"><b>Waved at you</b> · Hui Min and Mei Xuan</div>›</div>
+</div><div class="tabs"><span>Rides</span><span>Chats</span><span>Met</span><span>Me</span></div></div></div>
+
+<!-- C -->
+<div class="col"><div class="label">C · colour strip on top of the card</div><div class="phone"><div class="screen">
+  <div class="best"><small>YOUR BEST MATCH TODAY</small>
+    <div class="who"><div class="av">C</div><div><b>Clarissa, 17</b><span>Cosmo OG 3 · from Marine Terrace</span></div></div>
+    <div class="chips"><span class="chip">Same OG</span><span class="chip">Investing</span><span class="chip">16 stops together</span></div>
+    <div class="btns"><i>Wave at Clarissa</i><u>Skip</u></div></div>
+  <div class="h"><b>On your ride</b><span>See all 33</span></div>
+  <div class="rail">
+    <div class="card stripe nexus"><div class="av t2">R</div><div class="n">Rizwan</div><div class="m">Nexus OG 7</div><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card stripe jovia"><div class="av t3">K</div><div class="n">Kavya</div><div class="m">Jovia OG 2</div><div class="m">From Marine Terrace</div><div class="w">Wave</div></div>
+    <div class="card stripe yarra"><div class="av t4">D</div><div class="n">Divya</div><div class="m">Yarra OG 5</div><div class="m">From Bayshore</div><div class="w">Wave</div></div>
+  </div>
+</div><div class="tabs"><span>Rides</span><span>Chats</span><span>Met</span><span>Me</span></div></div></div>
+
+<!-- Groups -->
+<div class="col"><div class="label">Groups on Rides (with B)</div><div class="phone"><div class="screen">
+  <div class="h"><b>Groups you can join</b><span>2</span></div>
+  <div class="group">
+    <div class="gtop"><div class="faces"><div class="av t2 ring cosmo">R</div><div class="av t3 ring cosmo">K</div></div>
+      <div class="gt"><b>Rizwan and Kavya</b><span>2 going · Marine Terrace 07:49 · carriage 3</span></div></div>
+    <div class="gtags"><span class="tag">Same OG as you</span><span class="tag q">Cosmo</span></div>
+    <div class="gbtn">Ask to join</div>
+  </div>
+  <div class="group">
+    <div class="gtop"><div class="faces"><div class="av ring nexus">H</div><div class="av t2 ring jovia">M</div><div class="av t4 ring yarra">N</div></div>
+      <div class="gt"><b>Hui Min, Mei Xuan and Nur</b><span>3 going · Bayshore 07:52</span></div></div>
+    <div class="gtags"><span class="tag q">Nexus</span><span class="tag q">Jovia</span><span class="tag q">Yarra</span></div>
+    <div class="gbtn wait">Asked · waiting for 2 of 3</div>
+  </div>
+  <div class="row"><div class="faces"><div class="av ring jovia">B</div></div><div class="t"><b>Bea invited you</b> to ride with her group</div>›</div>
+</div>
+<div class="dim"></div>
+<div class="sheet"><h3>Join Rizwan and Kavya?</h3><p>Everyone in the group has to say yes. You'll get a group chat once they do.</p>
+  <div class="mem"><div class="av t2 ring cosmo">R</div><b>Rizwan</b>&nbsp;Cosmo OG 3<span class="ok">✓ said yes</span></div>
+  <div class="mem"><div class="av t3 ring cosmo">K</div><b>Kavya</b>&nbsp;Cosmo OG 3<span class="pend">waiting</span></div>
+  <div class="gbtn">Send request</div></div>
+</div></div>
+
+</body></html>

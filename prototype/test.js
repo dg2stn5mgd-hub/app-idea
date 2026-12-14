@@ -71,11 +71,11 @@ const assert = require('assert');
   await p.fill('#ob-ogcode', 'abc'); await p.click('[data-ogcheck]');
   assert.match(await txt('#og-status'), /8-letter code your OGL gave you/);
   await p.fill('#ob-ogcode', 'tpva k7fj'); await p.click('[data-ogcheck]');
-  assert.equal(await p.evaluate(() => [state.step, state.profile.ogCode, state.profile.og].join()), '21,TPVAK7FJ,Demo OG');
+  assert.equal(await p.evaluate(() => [state.step, state.profile.ogCode, state.profile.og].join()), '21,TPVAK7FJ,Cosmo OG 3');
   await p.fill('#ob-phone', '91234567'); await p.click('[data-obnext="21"]');
   await p.fill('#ob-otp', '123456'); await p.click('[data-obnext="22"]');
   // NYJC JC1s only: the school is set, a 33-year-old is turned away, a 17-year-old gets in
-  assert.match(await txt('.fixed-field'), /Nanyang JC · Demo OG/);
+  assert.match(await txt('.fixed-field'), /Nanyang JC · Cosmo OG 3/);
   await p.fill('#ob-name', 'Issac'); await p.fill('#ob-birthday', '1993-03-14'); await p.dispatchEvent('#ob-birthday', 'change');
   await p.click('[data-obnext="23"]');
   assert.equal(await p.evaluate(() => state.step), 23, 'adults cannot sign up');
