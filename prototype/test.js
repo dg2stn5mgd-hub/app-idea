@@ -109,6 +109,9 @@ const assert = require('assert');
   assert.ok(ages.length && ages.every(a => a >= 16 && a <= 18), 'everyone on the ride is a JC student aged 16-18');
   assert.ok(await p.evaluate(() => [...PEOPLE, ...MET].every(x => !/\b(JC2|Sec \d|Poly|ITE|Uni)\b/.test(x.bio))), 'nobody is shown as anything but a JC1');
   assert.equal(await p.evaluate(() => placeName(state.commute.to)), 'Nanyang Junior College', 'the daily commute ends at NYJC');
+  assert.deepEqual(await p.evaluate(() => { const { out, outsideWindow } = findMatches(state.commute);
+    return [...out, ...outsideWindow].filter(m => { const l = m.o.segs[m.o.segs.length - 1]; return l.offset + l.stops !== m.o.total; }).map(m => m.p.n); }), [],
+    'everyone made up rides with you all the way to school, nobody gets off halfway');
   assert.deepEqual(errors, []);
   // Verify with Singpass: the page runs at its real address, and a pretend helper plays Singpass's part
   const site = 'https://carriage-eob.pages.dev', live = 'https://carriage-live.dg2stn5mgd.workers.dev';
