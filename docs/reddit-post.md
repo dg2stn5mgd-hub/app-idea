@@ -32,7 +32,16 @@ hey r/SGExams! i'm a 17-year-old student from Dunman High, and i built **Carriag
 - nobody sees your stations or timing until you both wave
 - report and block in one tap
 
-**try the demo:** https://carriage-eob.pages.dev/demo
-on your phone. everyone in it is made up and nothing is saved. any 8-letter OG code works, e.g. ABCD-2345
+**try it** (on your phone. everyone in it is made up and nothing is saved)
+- sign up like a new student: https://carriage-eob.pages.dev/demo (any 8-letter OG code works, e.g. ABCD-2345)
+- or skip straight into the app: https://carriage-eob.pages.dev
+
+**quick guide**
+- **Rides** (home): your best match today, everyone on your train, people who waved at you, and groups you can join
+- **wave** at someone. if they wave back, it's a match
+- **plan a ride**: pick a day, and you both get the station, carriage and when to leave home
+- **Chats**: message your match to sort out the details
+- **Met**: after the ride, rate it privately. you only become friends if you both say yes
+- **Me**: your stations, timing and interests
 
 thanks for reading 🙏
