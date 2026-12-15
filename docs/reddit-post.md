@@ -29,8 +29,9 @@ hey r/SGExams! i'm a 17-year-old student from Dunman High, and i built **Carriag
 **safety**
 - only students from your school (each OG gets a sign-up code)
 - age and name checked with Singpass, and the app never sees your NRIC
+- the app never knows where you live, only your nearest station
 - nobody sees your stations or timing until you both wave
-- report and block in one tap
+- report and block in one tap, and delete your account anytime
 
 **try it** (on your phone. everyone in it is made up and nothing is saved)
 - sign up like a new student: https://carriage-eob.pages.dev/demo (any 8-letter OG code works, e.g. ABCD-2345)
