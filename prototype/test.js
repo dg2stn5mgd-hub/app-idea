@@ -476,6 +476,41 @@ const assert = require('assert');
   await sp.waitForSelector('.sp-err');
   assert.match(await sp.textContent('.sp-err'), /cancelled/);
   assert.deepEqual(errors, []);
+  // The public demo (demo.html): the whole sign-up for anyone, no Singpass, no phone number, never touches accounts,
+  // even on a phone that's signed in to a real account
+  const dctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const dp = await dctx.newPage(); dp.on('pageerror', e => errors.push(e.message));
+  const apiCalls = [];
+  await dctx.route(site + '/**', r => {
+    const file = new URL(r.request().url()).pathname.slice(1) || 'index.html';
+    try { r.fulfill({ body: require('fs').readFileSync(require('path').join(__dirname, file)), contentType: file.endsWith('.html') ? 'text/html' : undefined }); }
+    catch (e) { r.fulfill({ status: 404, body: '' }); }
+  });
+  await dctx.route(live + '/**', r => { const u = new URL(r.request().url()); if (/^\/(api|auth)\//.test(u.pathname)) apiCalls.push(u.pathname); r.fulfill({ status: 404, body: '{}' }); });
+  await dctx.route(/onemap|arrivelah|datamall/, r => r.abort());
+  await dp.goto(site + '/index.html'); await dp.evaluate(() => localStorage.setItem('carriage-account', 'tok-real'));
+  await dp.goto(site + '/demo.html');
+  const dtxt = async sel => (await dp.textContent(sel)).replace(/\s+/g, ' ').trim();
+  await dp.click('[data-sgo="51"]'); await dp.click('[data-sgo="52"]'); await dp.click('[data-val="phone"]'); await dp.click('[data-sgo="53"]');
+  await dp.click('[data-val="never"]'); await dp.click('[data-sgo="54"]');
+  for (const n of [55, 56, 58, 59, 60, 61]) await dp.click(`[data-sgo="${n}"]`);
+  await dp.click('[data-sgoal="talk"]'); await dp.click('[data-sgo="62"]');
+  const dhb = await (await dp.$('#hold-btn')).boundingBox();
+  await dp.mouse.move(dhb.x + 40, dhb.y + 40); await dp.mouse.down(); await dp.waitForTimeout(1900); await dp.mouse.up();
+  await dp.click('[data-go="29"]');
+  await dp.fill('#ob-ogcode', 'abcd 2345'); await dp.click('[data-ogcheck]');
+  assert.equal(await dp.evaluate(() => state.step), 23, 'any code that looks right, and no phone number step');
+  assert.match(await dtxt('main'), /skipped in this demo/); assert.equal(await dp.$('[data-singpass]'), null, 'no Singpass button');
+  await dp.fill('#ob-name', 'Alex'); await dp.fill('#ob-birthday', `${new Date().getFullYear() - 17}-03-14`); await dp.dispatchEvent('#ob-birthday', 'change');
+  await dp.click('[data-obnext="23"]'); await dp.click('[data-obnext="24"]');
+  for (const x of ['Music', 'Gaming', 'Food']) await dp.click(`[data-interest="${x}"]`);
+  await dp.click('[data-obnext="25"]'); await dp.click('[data-obnext="26"]'); await dp.check('#ob-agree'); await dp.click('[data-obnext="27"]'); await dp.click('[data-finish]');
+  await dp.waitForSelector('.tour-card'); await dp.click('[data-tourskip]');
+  assert.match(await dtxt('main'), /Your best match today.*On your ride.*Waved at you.*Groups you can join/);
+  assert.match(await dtxt('.banner'), /Everyone in it is made up and nothing is saved/);
+  assert.deepEqual(apiCalls, [], 'the demo never calls the accounts server');
+  assert.equal(await dp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-real', 'and leaves a real sign-in alone');
+  assert.deepEqual(errors, []);
   console.log('All app checks passed.');
   await b.close();
 })().catch(e => { console.log('FAILED:', e.message.split('\n')[0], (e.stack.match(/test.js:\d+/g) || []).join(' ')); process.exit(1); });

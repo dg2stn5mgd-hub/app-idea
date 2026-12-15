@@ -804,11 +804,13 @@ const START_AS = "new";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "14 Dec, 13:40";                 // when this version was made; build.py fills it in
+const BUILD = "15 Dec, 13:54";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
 const LIVE_API = "https://carriage-live.dg2stn5mgd.workers.dev";
+// The public demo (demo.html): never signs in or saves anything, so anyone can try the whole sign-up again and again
+const DEMO_ONLY = false;
 
 // Singapore MRT network (stations open as of 2026). Each line lists its stations in order.
 // Branches (Changi Airport, Marina Bay) are their own short lists; shared names are interchanges.
@@ -3025,7 +3027,7 @@ function mountStory() {
 
 // The account steps in order. The phone number and SMS code (21, 22) send nothing yet, so the real website
 // skips them; the demo keeps them. How people sign in without Singpass is still to be decided.
-const obOrder = () => accountsOn() ? [29, 23, 24, 25, 26, 27] : [29, 21, 22, 23, 24, 25, 26, 27];
+const obOrder = () => accountsOn() || DEMO_ONLY ? [29, 23, 24, 25, 26, 27] : [29, 21, 22, 23, 24, 25, 26, 27];   // the public demo never asks for a phone number
 const obNext = step => { const o = obOrder(), k = o.indexOf(step); return k < 0 || k === o.length - 1 ? 28 : o[k + 1]; };
 // The top of an account step: Back (to the step before, or the story), "3/6" and Skip
 function obHead(step) { const o = obOrder(), k = o.indexOf(step); return obTop(k > 0 ? o[k - 1] : 63, k + 1, o.length); }
@@ -3288,6 +3290,7 @@ function singpassBlock(pf) {
   if (v) return `<div class="sp-done" role="status"><span class="sp-tick" aria-hidden="true">✓</span>
     <div><b>Verified with Singpass${v.test ? " (test account)" : ""}</b>
     <span class="small muted">${esc(niceName(v.name))}, ${esc(String(v.age))}. Others only see your first name and age.</span></div></div>`;
+  if (DEMO_ONLY) return `<div class="sp-box"><p class="small">In the real app, Singpass checks your name and age here (${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX} only). It's skipped in this demo.</p></div>`;
   if (!onWebsite || !LIVE_API) return "";      // the claude.ai preview can't reach Singpass
   const problem = { age: `Singpass shows you're not ${JC_MIN} to ${JC_MAX}, so you can't join Carriage.`,
     cancelled: "You cancelled the Singpass check. You can try again.", unavailable: "Singpass isn't available right now. Try again in a moment.",
@@ -3306,7 +3309,7 @@ const ACCOUNT_SAVE = "carriage-account", COMMUTE_SAVE = "carriage-commute";
 const later = f => setTimeout(f, 0);
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const accountsOn = () => onWebsite && !!LIVE_API;
+const accountsOn = () => !DEMO_ONLY && onWebsite && !!LIVE_API;
 // Weak signal on the MRT can leave a request hanging for minutes. So each try gives up after API_WAIT, and anything
 // that's safe to send twice (reading, checking an OG code) is tried a second time before telling you.
 let API_WAIT = 12e3;

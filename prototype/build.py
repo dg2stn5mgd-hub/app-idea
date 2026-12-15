@@ -64,6 +64,14 @@ def swapped(page, swaps):
         page = page.replace(old, new)
     return page
 
+# The public demo: the whole sign-up, made-up people, nothing saved and no real accounts, for anyone with the link
+DEMO = [
+    ('<title>Carriage Prototype</title>', '<title>Carriage Demo</title>'),
+    ('const START_AS = "existing";', 'const START_AS = "new";'),
+    ('const DEMO_ONLY = false;', 'const DEMO_ONLY = true;'),
+    ('Prototype: an existing user. The people below are made up so you can try the flow.',
+     'Demo: try the whole app. Everyone in it is made up and nothing is saved.'),
+]
 versions = {"current-user": src, "new-user": swapped(src, NEW_USER)}
 for name, page in versions.items():
     # A short note at the top: it also shifts the content, which stops claude.ai's upload check from
@@ -71,4 +79,5 @@ for name, page in versions.items():
     (here / "artifact" / f"{name}.html").write_text("<!-- Carriage prototype: built from src/carriage.html by build.py -->\n" + page)
 (here / "index.html").write_text(website(versions["current-user"]))
 (here / "new-user.html").write_text(website(versions["new-user"]))
-print("built index.html, new-user.html and artifact/")
+(here / "demo.html").write_text(website(swapped(src, DEMO)))
+print("built index.html, new-user.html, demo.html and artifact/")
