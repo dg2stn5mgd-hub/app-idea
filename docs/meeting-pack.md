@@ -42,14 +42,20 @@ Short cues, not lines to read. Say them your own way.
 - Hi, I'm Issac. Thanks for making time.
 - I built Carriage. It helps new JC1s make friends on the way to school.
 
-**2. How carriage came about (1 min)**
-- Every morning, loads of NYJC students take the same MRT line at the same time.
-- In the first weeks most JC1s don't know anyone. They're on the same train as future friends and never talk.
-- Ask: "Did you know who took your line when you first came in?"
+**2. How carriage came about: the problem (1 min)**
+- Every morning, loads of us spend 30+ minutes on the MRT just doomscrolling. Same train, same time, and we never talk to the schoolmates next to us.
+- The first week of a new school is when everyone is most outgoing. Normally you wouldn't go out of your way, but in a new school, who doesn't want new friends?
+- Making friends is slow: "what's your name, which class are you" before you find out what you have in common.
+- And you mostly only get to know your own OG or house.
 
 **3. Target audience / #whyny (1 min)**
-- New JC1s, during orientation, when everyone is new and looking for friends.
-- Houses and OGs are how people first recognise each other, so Carriage shows both.
+- New JC1s during orientation, especially the more outgoing ones. It's not for everyone, and it doesn't need to be.
+- Even 20% of a 500-person cohort is 100 people. That's more than enough for everyone to find someone on their train.
+
+**The solution (say this as you start the demo)**
+- Carriage shows you schoolmates on your train, with their interests, OG and house, so you skip the awkward part.
+- Wave, plan a ride, and the app tells each of you when to leave home.
+- Groups help people meet across houses: inter-house bonding.
 
 **4. App prototype: live demo (4 to 5 min)**
 - Follow the demo steps above.
