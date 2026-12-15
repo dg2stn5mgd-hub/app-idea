@@ -804,13 +804,18 @@ const START_AS = "existing";
 // (some JC1s are retaking the year), and only meets other JC1s from the same school
 const JC_MIN = 16, JC_MAX = 18;
 const JC_NAME = "Nanyang JC", JC_SHORT = "NYJC";
-const BUILD = "15 Dec, 14:31";                 // when this version was made; build.py fills it in
+const BUILD = "15 Dec, 14:39";                 // when this version was made; build.py fills it in
 
 // Address of your live-data server (see server/README.md), e.g. "https://carriage-live.yourname.workers.dev".
 // Empty, or unreachable, means the Ride day screen shows clearly labelled sample times instead.
 const LIVE_API = "https://carriage-live.dg2stn5mgd.workers.dev";
 // The public demo (demo.html): never signs in or saves anything, so anyone can try the whole sign-up again and again
 const DEMO_ONLY = false;
+// In the public demo you set off between 7 and 8am, the morning rush the made-up riders are spread over
+const DEMO_TIMES = ["07:00", "08:00"];
+const demoTime = v => !DEMO_ONLY || !v ? v : v < DEMO_TIMES[0] ? DEMO_TIMES[0] : v > DEMO_TIMES[1] ? DEMO_TIMES[1] : v;
+const timeLimit = () => DEMO_ONLY ? ` min="${DEMO_TIMES[0]}" max="${DEMO_TIMES[1]}"` : "";
+const timeNote = () => DEMO_ONLY ? `<span class="small muted">In this demo, pick a time between 7 and 8am.</span>` : "";
 
 // Singapore MRT network (stations open as of 2026). Each line lists its stations in order.
 // Branches (Changi Airport, Marina Bay) are their own short lists; shared names are interchanges.
@@ -1141,17 +1146,22 @@ function sameAgeBand(p) { return p.a >= JC_MIN && p.a <= JC_MAX; }
 // Signed in with a real account: the real students the server found on your train (loadRiders). Otherwise the made-up ones.
 const riderPool = () => state.account ? (state.riders || []) : PEOPLE;
 function findMatches(trip = state) {
-  const out = [], outsideWindow = [];
+  const out = [], outsideWindow = [], mine = myRoute(trip), key = mine && mine.key;
   for (const p of riderPool()) {
     if (p.met) continue;
+    if (p.gen && p.route !== key) continue;    // made-up riders: only the ones made for this route, so every route has the same number
     if (!sameAgeBand(p) || p.a < state.minAge || p.a > state.maxAge) continue;
     const o = overlap(p, trip);
     if (!o) continue;
+    // the few hand-written demo people only show up if they get on along your first train
+    if (!state.account && !p.gen && o.line !== mine.legs[0].line) continue;
     const shared = p.i.filter(x => state.interests.has(x));
     const m = { p, o, shared, score: shared.length * 3 + o.stops - o.diff / 4 };
     (o.inWindow ? out : outsideWindow).push(m);
   }
   out.sort((a, b) => b.score - a.score);
+  // about the same crowd on every train: drop the extra made-up riders (the least in common with you first)
+  for (let x = out.length - 1; x >= 0 && out.length > ON_TRAIN_MAX; x--) if (out[x].p.gen) out.splice(x, 1);
   const later = outsideWindow.filter(m => m.o.diff <= 30).sort((a, b) => a.o.diff - b.o.diff || b.score - a.score);
   return { out, outsideWindow: later };
 }
@@ -1372,55 +1382,61 @@ function tripRoute(trip) {
   const legs = plan.legs.map(l => ({ ...l, times: l.at.map(a => Math.round(t0 + a)) }));
   const r = { legs, minutes: Math.round(plan.minutes), walkEnd: plan.walkEnd,
     stops: legs.reduce((a, l) => a + l.idx.length - 1, 0) };
-  if (!state.account) legs.forEach((l, k) => seedRiders(legs, k));    // made-up riders are for the demo only
+  r.key = routeKey(legs);
+  if (!state.account) seedRoute(legs);    // made-up riders are for the demo only
   return r;
 }
 
-// Made-up riders on each bus service you take, created the first time your route uses it
+// Made-up riders for the demo. Every route gets the same number of them (RIDERS_PER_ROUTE), spread
+// evenly over the morning, so whichever station and time you try there are people on your train.
+// They don't depend on the time you pick: change your time and you see the same people, just different
+// ones are on your train. Same answer every time. Everyone made up goes to school too: they get on
+// somewhere along your route (or a few stops before you) and ride the rest of it with you, to the end.
+const RIDERS_PER_ROUTE = 80, ON_TRAIN_MAX = 16, RIDER_FROM = 6 * 60 + 45, RIDER_SPAN = 110;   // 06:45 to 08:35 at your first station
 const seeded = new Set();
-// Made-up riders on every train and bus of whatever route you look at, around your time,
-// in the ages you want to meet, often sharing an interest with you. Same answer every time.
-// Everyone made up goes to school too: they get on somewhere along your route (or a few stops before you) and
-// ride the rest of it with you, to the end. Nobody gets off halfway.
-function seedRiders(legs, li) {
-  const leg = legs[li];
-  const key = `${leg.line}|${leg.idx[0]}|${Math.round(leg.times[0] / 30)}|${state.minAge}-${state.maxAge}`;
+const routeKey = legs => legs.map(l => `${l.line}:${l.idx[0]}-${l.idx[l.idx.length - 1]}`).join(">");
+function seedRoute(legs) {
+  const key = routeKey(legs);
   if (seeded.has(key)) return;
   seeded.add(key);
   let seed = [...key].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261);
   const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
-  const bus = isBus(leg.line), len = bus ? PAT[leg.line].length : LINES[leg.line].st.length;
-  const a = leg.idx[0], b = leg.idx[leg.idx.length - 1], dir = Math.sign(b - a) || 1, span = Math.abs(b - a);
-  const clamp = x => Math.max(0, Math.min(len - 1, x));
-  const hop = (x, y) => bus ? rideMin(PAT[leg.line][x], PAT[leg.line][y]) : hopMin(leg.line, Math.min(x, y));
+  const base = legs[0].times[0], stops = legs.map(l => l.idx.length - 1), all = stops.reduce((a, x) => a + x, 0);
   const mine = [...state.interests];
-  for (let k = 0; k < 9; k++) {
-    // where they get on (before you, or partway along) and off (partway, or after you)
-    const s0 = rnd() < 0.55 ? clamp(a - dir * Math.floor(rnd() * 5)) : a + dir * Math.floor(rnd() * Math.max(1, span));
-    const e0 = b;
-    if ((e0 - s0) * dir < 1) continue;
-    let ride = 0; for (let x = s0; x !== a && (a - x) * dir > 0; x += dir) ride += hop(x, x + dir);
-    const offset = k < 7 ? (rnd() * 2 - 1) * 7 : (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 14);   // most on your train, a few earlier or later
-    const at = Math.round(leg.times[0] - ride + offset);
-    let n; do n = pick(GEN.FIRST) + " " + String.fromCharCode(65 + Math.floor(rnd() * 26)) + "."; while (GEN.used.has(n));
+  const placeOf = (line, i) => isBus(line) ? "B:" + PAT[line][i] : nameOf(line, i);
+  const last = legs[legs.length - 1], lastPlace = placeOf(last.line, last.idx[last.idx.length - 1]);
+  for (let k = 0; k < RIDERS_PER_ROUTE; k++) {
+    const T = RIDER_FROM + (k + rnd()) / RIDERS_PER_ROUTE * RIDER_SPAN;   // when they'd be at your first station
+    // which of your legs they get on: most at the start, the rest along the way
+    let li = 0;
+    if (legs.length > 1 && rnd() < 0.45) { let r = rnd() * all; li = 0; while (li < legs.length - 1 && r >= stops[li]) r -= stops[li++]; }
+    const leg = legs[li], line = leg.line, bus = isBus(line), len = bus ? PAT[line].length : LINES[line].st.length;
+    const a = leg.idx[0], b = leg.idx[leg.idx.length - 1], dir = Math.sign(b - a) || 1;
+    // a few stops before you on your first leg, or at a stop partway along this leg
+    const j = li === 0 && rnd() < 0.6 ? 0 : Math.floor(rnd() * stops[li]);
+    let before = li === 0 && j === 0 ? Math.floor(rnd() * 5) : 0;
+    while (before && (a - dir * before < 0 || a - dir * before > len - 1)) before--;
+    const off = T - base, idx = [], times = [];
+    for (let x = before; x >= 1; x--) {
+      let t = 0; for (let y = 1; y <= x; y++) t += bus ? rideMin(PAT[line][a - dir * y], PAT[line][a - dir * (y - 1)]) : hopMin(line, Math.min(a - dir * y, a - dir * (y - 1)));
+      idx.push(a - dir * x); times.push(Math.round(leg.times[0] + off - t));
+    }
+    for (let x = j; x < leg.idx.length; x++) { idx.push(leg.idx[x]); times.push(Math.round(leg.times[x] + off)); }
+    const rideLegs = [{ line, idx, times }, ...legs.slice(li + 1).map(l => ({ line: l.line, idx: l.idx, times: l.times.map(x => Math.round(x + off)) }))];
+    let n, tries = 0;
+    do n = pick(GEN.FIRST) + " " + String.fromCharCode(65 + Math.floor(rnd() * 26)) + "." + (++tries > 30 ? String.fromCharCode(65 + Math.floor(rnd() * 26)) + "." : "");
+    while (GEN.used.has(n));
     GEN.used.add(n);
-    const age = state.minAge + Math.floor(rnd() * (state.maxAge - state.minAge + 1));
+    const age = JC_MIN + Math.floor(rnd() * (JC_MAX - JC_MIN + 1));
     const ints = [];
     if (mine.length && rnd() < 0.8) ints.push(pick(mine));
     if (mine.length > 1 && rnd() < 0.35) { const x = pick(mine); if (!ints.includes(x)) ints.push(x); }
     while (ints.length < 3) { const x = pick(INTERESTS); if (!ints.includes(x)) ints.push(x); }
     for (let x = ints.length - 1; x > 0; x--) { const y = Math.floor(rnd() * (x + 1)); [ints[x], ints[y]] = [ints[y], ints[x]]; }
-    const role = jcLevel(age, rnd());
-    const place = i => bus ? "B:" + PAT[leg.line][i] : nameOf(leg.line, i);
-    // Their ride: this line from where they get on to where you change (or get off), then the rest of your route
-    const first = legRoute({ t: fmt(at), leg: { line: leg.line, s: s0, e: e0 } }).legs[0];
-    const shift = first.times[first.times.length - 1] - leg.times[leg.times.length - 1];
-    const rideLegs = [first, ...legs.slice(li + 1).map(l => ({ line: l.line, idx: l.idx, times: l.times.map(x => x + shift) }))];
-    const last = legs[legs.length - 1], lastPlace = isBus(last.line) ? "B:" + PAT[last.line][last.idx[last.idx.length - 1]] : nameOf(last.line, last.idx[last.idx.length - 1]);
-    PEOPLE.push({ n, a: age, og: demoOg(n), from: place(s0), to: lastPlace, t: fmt(at), i: ints,
-      bio: `${role}${bus ? " · takes bus " + svcOf(leg.line) : ""} · ${GEN.ABOUT[ints[0]]}`, gen: true, legs: rideLegs });
+    PEOPLE.push({ n, a: age, og: demoOg(n), from: placeOf(line, idx[0]), to: lastPlace, t: fmt(times[0]), i: ints,
+      bio: `${jcLevel(age, rnd())}${bus ? " · takes bus " + svcOf(line) : ""} · ${GEN.ABOUT[ints[0]]}`, gen: true, legs: rideLegs, route: key });
   }
 }
 // The route of a rider who takes one train line or one bus
@@ -2435,7 +2451,7 @@ const screens = {
       </div>
       <div class="row">
         <div class="field"><label class="label" for="navTime">Leaving at</label>
-          <div class="time-row"><input type="time" id="navTime" value="${state.nav.time}"><button class="btn ghost small-btn" data-now>Now</button></div></div>
+          <div class="time-row"><input type="time" id="navTime" value="${state.nav.time}"${timeLimit()}><button class="btn ghost small-btn" data-now>Now</button></div>${timeNote()}</div>
       </div>
       ${!r ? `<p class="error">${noRouteReason(state.nav)}</p>` : `
       <div class="map-card">
@@ -2465,7 +2481,7 @@ const screens = {
       ${placeButton("from", "You start at", state.commute.from)}
       <p class="small muted">Your home is only used on this phone, to work out your walk to the station. Carriage only keeps your nearest station and train times, never where you live.</p>
       ${placeButton("to", "You get off at", state.commute.to)}
-      <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"></div>
+      <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"${timeLimit()}>${timeNote()}</div>
       ${err}
       ${r ? `<div class="field"><span class="label">Your ride · ${r.stops} stops · ${changes ? changes + " change" + (changes > 1 ? "s" : "") : "no changes"} · about ${r.minutes} min</span>${routeDiagram(r)}
         <span class="small muted">We picked the fastest route. You'll be matched on every train and bus you ride, including after you change.</span></div>` : ""}
@@ -3177,7 +3193,7 @@ Object.assign(screens, {
       ${placeButton("from", "You start at", state.commute.from)}
       <p class="small muted">Your home is only used on this phone, to work out your walk to the station. Carriage only keeps your nearest station and train times, never where you live.</p>
       ${placeButton("to", "You get off at", state.commute.to)}
-      <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"></div>
+      <div class="field"><label class="label" for="time">You usually set off at</label><input type="time" id="time" value="${state.commute.time}"${timeLimit()}>${timeNote()}</div>
       <div class="field"><span class="label">Days you ride</span>
         <div class="chips">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<button class="chip" data-weekday="${d}" aria-pressed="${state.days.has(d)}">${d}</button>`).join("")}</div>
       </div>
@@ -4411,7 +4427,7 @@ app.addEventListener("click", e => {
   else if (d.pickclose !== undefined) { state.pick = null; render(); }
   else if (d.place) setPlace(state.pick.target, d.place);
   else if (d.locate !== undefined) locateMe();
-  else if (d.now !== undefined) { state.nav.time = sgNow(); render(); }
+  else if (d.now !== undefined) { state.nav.time = demoTime(sgNow()); render(); }
   else if (d.home !== undefined) { Object.assign(state.nav, { from: state.commute.from, to: state.commute.to, via: state.commute.via }); render(); }
   else if (d.via) {
     if (d.viatarget === "nav") state.nav.via = d.via;
@@ -4541,8 +4557,8 @@ app.addEventListener("change", e => {
   }
   if (t.id === "ob-gender") state.profile.gender = t.value;
   if (t.id === "ob-agree") state.agree = t.checked;
-  if (t.id === "navTime" && t.value) state.nav.time = t.value;
-  if (t.id === "time" && t.value) state.commute.time = t.value;
+  if (t.id === "navTime" && t.value) state.nav.time = demoTime(t.value);
+  if (t.id === "time" && t.value) state.commute.time = demoTime(t.value);
   if (["from", "to", "time"].includes(t.id)) Object.assign(state, state.commute);
   if (t.id === "window") state.window = Number(t.value);
   if (t.id === "minAge") { state.minAge = Number(t.value); if (state.maxAge < state.minAge) state.maxAge = state.minAge; }

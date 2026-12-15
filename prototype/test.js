@@ -513,6 +513,29 @@ const assert = require('assert');
   assert.match(await dtxt('.banner'), /Everyone in it is made up and nothing is saved/);
   assert.deepEqual(apiCalls, [], 'the demo never calls the accounts server');
   assert.equal(await dp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-real', 'and leaves a real sign-in alone');
+  // In the demo you set off between 7 and 8am
+  await dp.evaluate(() => go(1));
+  assert.equal(await dp.getAttribute('#time', 'min'), '07:00'); assert.equal(await dp.getAttribute('#time', 'max'), '08:00');
+  assert.match(await dtxt('main'), /pick a time between 7 and 8am/);
+  await dp.fill('#time', '09:15'); await dp.dispatchEvent('#time', 'change');
+  assert.equal(await dp.evaluate(() => state.commute.time), '08:00', 'a time after 8am becomes 8am');
+  await dp.fill('#time', '06:20'); await dp.dispatchEvent('#time', 'change');
+  assert.equal(await dp.evaluate(() => state.commute.time), '07:00', 'and before 7am becomes 7am');
+  // The same crowd of made-up riders whatever station and time you try, and the same answer whatever you looked at first
+  const spread = await dp.evaluate(() => {
+    const count = (from, time) => findMatches({ from, to: SCHOOL, time, via: 'mrt' }).out.length;
+    const first = count('Tampines', '07:30'), counts = [];
+    for (const from of STATION_NAMES.filter((_, i) => i % 9 === 0)) for (const time of ['07:00', '07:20', '07:40', '08:00']) if (myRoute({ from, to: SCHOOL, time, via: 'mrt' })) counts.push(count(from, time));
+    return { min: Math.min(...counts), max: Math.max(...counts), n: counts.length, again: count('Tampines', '07:30'), first };
+  });
+  assert.ok(spread.n > 40 && spread.min >= 12 && spread.max <= 16, 'about the same number on every train: ' + JSON.stringify(spread));
+  assert.equal(spread.again, spread.first, 'same answer after looking at other routes');
+  // demo-app.html: the same demo, straight into the app as someone who already signed up
+  await dp.goto(site + '/demo-app.html');
+  assert.match(await dtxt('.banner'), /Demo: try the app/);
+  assert.match(await dtxt('main'), /Your best match today/);
+  assert.deepEqual(apiCalls, [], 'demo-app never calls the accounts server either');
+  assert.equal(await dp.evaluate(() => localStorage.getItem('carriage-account')), 'tok-real');
   assert.deepEqual(errors, []);
   console.log('All app checks passed.');
   await b.close();

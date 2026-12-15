@@ -34,7 +34,8 @@ hey r/SGExams! i'm a 17-year-old student from Dunman High, and i built **Carriag
 
 **try it** (on your phone. everyone in it is made up and nothing is saved)
 - sign up like a new student: https://carriage-eob.pages.dev/demo (any 8-letter OG code works, e.g. ABCD-2345)
-- or skip straight into the app: https://carriage-eob.pages.dev
+- or skip straight into the app: https://carriage-eob.pages.dev/demo-app
+- try any station, and pick a time to leave home between 7 and 8am. there are about 80 made-up schoolmates on every route
 
 **quick guide**
 - **Rides** (home): your best match today, everyone on your train, people who waved at you, and groups you can join

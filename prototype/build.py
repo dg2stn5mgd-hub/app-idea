@@ -2,7 +2,7 @@
 
     src/carriage.html        the app (edit this one)
 
-    index.html, new-user.html                 the website (Cloudflare Pages serves these):
+    index.html, new-user.html, demo.html, demo-app.html   the website (Cloudflare Pages serves these):
                                               full pages with the home-screen icon and app settings
     artifact/current-user.html, new-user.html for the claude.ai prototype links
 
@@ -72,6 +72,13 @@ DEMO = [
     ('Prototype: an existing user. The people below are made up so you can try the flow.',
      'Demo: try the whole app. Everyone in it is made up and nothing is saved.'),
 ]
+# The same, but straight into the app as someone who already signed up
+DEMO_APP = [
+    ('<title>Carriage Prototype</title>', '<title>Carriage Demo</title>'),
+    ('const DEMO_ONLY = false;', 'const DEMO_ONLY = true;'),
+    ('Prototype: an existing user. The people below are made up so you can try the flow.',
+     'Demo: try the app. Everyone in it is made up and nothing is saved.'),
+]
 versions = {"current-user": src, "new-user": swapped(src, NEW_USER)}
 for name, page in versions.items():
     # A short note at the top: it also shifts the content, which stops claude.ai's upload check from
@@ -80,4 +87,5 @@ for name, page in versions.items():
 (here / "index.html").write_text(website(versions["current-user"]))
 (here / "new-user.html").write_text(website(versions["new-user"]))
 (here / "demo.html").write_text(website(swapped(src, DEMO)))
-print("built index.html, new-user.html, demo.html and artifact/")
+(here / "demo-app.html").write_text(website(swapped(src, DEMO_APP)))
+print("built index.html, new-user.html, demo.html, demo-app.html and artifact/")

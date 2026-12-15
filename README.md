@@ -121,7 +121,7 @@ Things that float over the content (the tab bar, map buttons, navigation panels,
 
 ## Prototype
 
-**Live site:** https://carriage-eob.pages.dev (sign-up version at `/new-user`), hosted on Cloudflare Pages from this branch's `prototype/` folder. It updates by itself on every push. Live bus times come from the `carriage-live` server.
+**Live site:** https://carriage-eob.pages.dev (sign-up version at `/new-user`; public demos that never touch accounts at `/demo` (sign-up) and `/demo-app` (straight in), where you set off between 7 and 8am and every route has the same 80 made-up riders), hosted on Cloudflare Pages from this branch's `prototype/` folder. It updates by itself on every push. Live bus times come from the `carriage-live` server.
 
 There are two versions, built from one source file, `prototype/src/carriage.html`:
 
