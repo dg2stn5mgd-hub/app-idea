@@ -121,9 +121,9 @@ sl = S[5]
 frame = shape(sl, 617); clear_frame(frame)
 picture(sl, "4-verified.png", 4.35, 0.85, 5.55)
 notes(sl, 7.25, 1.0, 4.9, 5.6, [
-    ("Name (from Singpass): ", "shown in the \"Verified with Singpass\" card. It can't be edited."),
-    ("Date of birth (from Singpass): ", "fills the Birthday field, which is greyed out and locked."),
-    ("Typed by the student, editable: ", "first name, gender and a one-line bio. JC is fixed for this pilot."),
+    ("Full name (from Singpass): ", "the complete Principal Name, shown exactly as retrieved in its own read-only field. It can't be edited."),
+    ("Date of birth (from Singpass): ", "shown exactly as retrieved in a read-only field."),
+    ("Typed by the student, editable: ", "first name (what other students see), gender and a one-line bio. JC is fixed for this pilot."),
     ("Cancel: ", "Back (top left) leaves this step. Nothing is saved until the student taps \"Create my account\" at the end, and they can delete the account later in the app."),
 ])
 

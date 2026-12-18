@@ -610,7 +610,7 @@ a.back.link.center { display: block; text-align: center; font-size: 15px; }
 .empty-card .row-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .fixed-field { display: block; padding: 13px 14px; border-radius: 14px; background: var(--fill); color: var(--text); font-weight: 600; }
 /* Filled in by Singpass, so it can't be changed: grey, like Singpass asks for government-verified fields */
-.field input:disabled { background: var(--fill); box-shadow: none; color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; }
+.field input:disabled, .field input[readonly] { background: var(--fill); box-shadow: none; color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; }
 .hero-anim { position: relative; height: 130px; margin: 10px 4px 0; }
 .hero-anim.small { height: 80px; width: 100%; }
 .ha-line { position: absolute; left: 4%; right: 4%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: linear-gradient(90deg, var(--accent-light, #4f9a73), var(--accent)); }
@@ -3145,10 +3145,12 @@ Object.assign(screens, {
         <input type="file" id="ob-photo" accept="image/*" class="visually-hidden">
       </div>
       <p class="small muted">Optional. Your photo is only shown after you both wave, so people can spot you.</p>
-      ${pfInput("name", "First name", 'placeholder="e.g. Alex" autocomplete="given-name" maxlength="20"')}
-      <div class="field"><label class="label" for="ob-birthday">Birthday</label>
+      ${pf.verified ? `<div class="field"><label class="label" for="ob-fullname">Full name (from Singpass)</label>
+        <input type="text" id="ob-fullname" value="${esc(pf.verified.name)}" readonly aria-readonly="true"></div>` : ""}
+      ${pfInput("name", pf.verified ? "First name (what others see)" : "First name", 'placeholder="e.g. Alex" autocomplete="given-name" maxlength="20"')}
+      <div class="field"><label class="label" for="ob-birthday">${pf.verified ? "Date of birth (from Singpass)" : "Birthday"}</label>
         <input type="date" id="ob-birthday" data-keep="pf" data-field="birthday" value="${esc(pf.birthday)}" max="2013-12-31" min="1930-01-01" ${pf.verified ? "disabled" : ""}>
-        <span class="small muted">${pf.verified ? "From Singpass. " : ""}${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
+        <span class="small muted">${a !== null && a >= JC_MIN && a <= JC_MAX ? `You're ${a}. ` : a !== null && a > 0 && a < 100 ? `<b>Carriage is for ${JC_SHORT} JC1s aged ${JC_MIN}–${JC_MAX}.</b> ` : ""}Only your age is shown, never your birthday.</span>
       </div>
       <div class="row">
         <div class="field"><span class="label">School</span><span class="fixed-field">${esc(JC_NAME)} · ${pf.og ? esc(pf.og) : "JC1"}</span></div>
@@ -3302,7 +3304,7 @@ function singpassBlock(pf) {
   const v = pf.verified;
   if (v) return `<div class="sp-done" role="status"><span class="sp-tick" aria-hidden="true">✓</span>
     <div><b>Verified with Singpass${v.test ? " (test account)" : ""}</b>
-    <span class="small muted">${esc(niceName(v.name))}, ${esc(String(v.age))}. Others only see your first name and age.</span></div></div>`;
+    <span class="small muted">Your full name and date of birth below come from Singpass and can't be changed. Others only see your first name and age.</span></div></div>`;
   if (DEMO_ONLY) return `<div class="sp-box"><p class="small">In the real app, Singpass checks your name and age here (${JC_SHORT} JC1s aged ${JC_MIN} to ${JC_MAX} only). It's skipped in this demo.</p></div>`;
   if (!onWebsite || !LIVE_API) return "";      // the claude.ai preview can't reach Singpass
   const problem = { age: `Singpass shows you're not ${JC_MIN} to ${JC_MAX}, so you can't join Carriage.`,

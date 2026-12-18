@@ -2,7 +2,7 @@
 
 Singpass asks for this when you create the **production** app: their "Myinfo user journey template [Updated Sept 2026]", filled in, uploaded as a **PDF**.
 
-- **`Carriage user journey.pdf`: what to upload** (finished 12 Dec 2026, 7 pages).
+- **`Carriage user journey.pdf`: what to upload** (7 pages). First sent 12 Dec 2026. Singpass sent it back on 15 Dec: the full Principal Name must be shown as-is in its own read-only field (their Data Display Guidelines). Fixed 18 Dec: the About you step now has a read-only "Full name (from Singpass)" field and a read-only "Date of birth (from Singpass)" field; the PDF was remade.
 - Step 3 is a real screenshot of Singpass's **consent page** in staging (`shots/3-consent.jpg`), taken by the user on their iPad: Claude can't open Singpass's login pages from its cloud computer.
 
 To make it again (after the sign-up screens change):

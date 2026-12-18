@@ -218,7 +218,12 @@ const assert = require('assert');
   assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
   await sp.click('.sp-btn');
   await sp.waitForSelector('.sp-done');
-  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
+  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\)/);
+  // Singpass's rule: the full name from Myinfo is shown as it came, in its own read-only field
+  assert.equal(await sp.textContent('label[for="ob-fullname"]'), 'Full name (from Singpass)');
+  assert.equal(await sp.inputValue('#ob-fullname'), 'WEI TING LEE', 'exactly as Singpass sent it');
+  assert.ok(await sp.$eval('#ob-fullname', el => el.readOnly), 'the full name can\'t be edited');
+  assert.equal(await sp.textContent('label[for="ob-birthday"]'), 'Date of birth (from Singpass)');
   assert.equal(await sp.evaluate(() => location.hash), '', 'the ticket is taken out of the address bar');
   assert.deepEqual(await sp.evaluate(() => [state.step, story.mins, state.profile.phone, state.interests.has('Gaming')]), [23, 55, '91234567', true], 'answers so far survive the trip to Singpass');
   assert.ok(await sp.$eval('#ob-birthday', el => el.disabled && el.value), 'the birthday comes from Singpass and is locked');
