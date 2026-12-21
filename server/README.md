@@ -77,11 +77,11 @@ The keys saved on 9 December 2026 were made by Claude in the same way and sent s
 
 In the Singpass Developer Portal, the **JWKS endpoint** is `https://carriage-live.dg2stn5mgd.workers.dev/.well-known/jwks.json` and the **redirect URL** is `https://carriage-live.dg2stn5mgd.workers.dev/auth/callback`.
 
-## Verify with Singpass (sign-up)
+## Sign up with Singpass
 
 The code is in `singpass.js` (Myinfo v5, FAPI 2.0: pushed authorization request, PKCE, DPoP, private_key_jwt, encrypted ID token and userinfo). It asks Singpass only for **name** and **date of birth**, once at sign-up, and lets through only 16 to 18-year-olds.
 
-1. The app's **Verify with Singpass** button (on "About you") saves the sign-up answers so far and opens `/auth/start?return=<the sign-up page>`.
+1. The app's **Sign up with Singpass** button (on "About you") saves the sign-up answers so far and opens `/auth/start?return=<the sign-up page>`.
 2. The server sends the person to Singpass, and Singpass sends them back to `/auth/callback`. A short-lived encrypted cookie remembers the sign-in in between.
 3. The server checks everything, then sends them back to the app: `#singpass=<ticket>` (name, date of birth, age and Singpass ID, signed by the server so it can trust it later), or `#singpass-error=age | cancelled | unavailable | failed`. Someone outside 16 to 18 gets `age` and none of their details.
 
@@ -98,7 +98,7 @@ Each Myinfo sign-in is charged (Myinfo Standard tier). Prices are on the Singpas
 
 Accounts live in a Cloudflare D1 database named **carriage** (made 12 Dec 2026, ID `93c70a41-2ec8-4a8f-aaad-04e62141be75`, Asia-Pacific), connected to carriage-live as **DB**. The tables are in `schema.sql` (safe to run again). The code is `accounts.js`.
 
-- An account can only be made right after Verify with Singpass: the app sends the signed ticket from `/auth/callback`, so the name and date of birth come from Singpass, not from the phone. Only 16 to 18-year-olds get in (checked again on the server).
+- An account can only be made right after Sign up with Singpass: the app sends the signed ticket from `/auth/callback`, so the name and date of birth come from Singpass, not from the phone. Only 16 to 18-year-olds get in (checked again on the server).
 - The phone gets a random sign-in token (it lasts 180 days from last use). The database keeps only a SHA-256 hash of it.
 - Kept: Singpass's id for the person (not the NRIC), their name and date of birth, the first name they chose, gender, JC, bio, interests, who they want to meet, and the commute as **stations and times only**.
 - Not kept: NRIC, phone number, home address (it stays on the phone), photos.
@@ -175,7 +175,7 @@ Once the app has its own website, add another variable called `ALLOWED_ORIGIN` w
 | `/search?q=dunman%20high%20school` | Places matching a school, building, address or postal code, with where they are (from OneMap, Singapore's official map; needs the OneMap secrets) |
 | `/walk?from=1.2995,103.8823&to=1.2993,103.8746` | Walking directions between two points: the route's shape and each turn (needs the OneMap secrets) |
 | `/.well-known/jwks.json` | Carriage's public keys for Singpass sign-in (never the private parts) |
-| `/auth/start?return=…` | Starts Verify with Singpass and sends the person to Singpass |
+| `/auth/start?return=…` | Starts Sign up with Singpass and sends the person to Singpass |
 | `/auth/callback` | Where Singpass sends people back; returns them to the app with a signed ticket |
 | `POST /api/account`, `POST /api/signin` | Make an account / sign in, with a fresh Singpass ticket |
 | `GET /api/riders` | Other students on your train (needs the sign-in token): only the stretch you'd ride together |

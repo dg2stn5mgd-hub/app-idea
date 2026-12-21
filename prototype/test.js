@@ -113,7 +113,7 @@ const assert = require('assert');
     return [...out, ...outsideWindow].filter(m => { const l = m.o.segs[m.o.segs.length - 1]; return l.offset + l.stops !== m.o.total; }).map(m => m.p.n); }), [],
     'everyone made up rides with you all the way to school, nobody gets off halfway');
   assert.deepEqual(errors, []);
-  // Verify with Singpass: the page runs at its real address, and a pretend helper plays Singpass's part
+  // Sign up with Singpass: the page runs at its real address, and a pretend helper plays Singpass's part
   const site = 'https://carriage-eob.pages.dev', live = 'https://carriage-live.dg2stn5mgd.workers.dev';
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const sp = await ctx.newPage(); sp.on('pageerror', e => errors.push(e.message));
@@ -140,7 +140,7 @@ const assert = require('assert');
     if (route === 'POST /api/code') return body.code === 'TPVAK7FJ' ? say(200, { signupCode: 'TPVAK7FJ', og: 'Cosmo OG 3', school: 'Nanyang JC' })
       : say(404, { error: "That code doesn't work. Check it with your OGL.", code: 'code_unknown' });
     if (route === 'POST /api/account') {
-      if (fake.expireNext) { fake.expireNext = false; return say(401, { error: 'Your Singpass check has run out. Verify with Singpass again.', code: 'ticket' }); }
+      if (fake.expireNext) { fake.expireNext = false; return say(401, { error: 'Your Singpass sign-up has run out. Please sign up with Singpass again.', code: 'ticket' }); }
       fake.account = body; return say(200, { token: 'tok-1', me: meOf(body), created: true });
     }
     if (route === 'POST /api/signin') return fake.account ? say(200, { token: 'tok-2', me: meOf(fake.account) })
@@ -216,9 +216,12 @@ const assert = require('assert');
   assert.match(await sp.textContent('.fixed-field'), /Nanyang JC · Cosmo OG 3/);
   await startSignup();
   assert.ok(await sp.$('.sp-btn'), 'the Singpass button shows on the real website');
+  assert.equal(await sp.getAttribute('.sp-btn', 'aria-label'), 'Sign up with Sing-pass', 'an approved Singpass button label');
+  assert.match(await sp.textContent('.sp-box'), /fill in your name and date of birth from Myinfo with Singpass\. Carriage then checks your age\./);
   await sp.click('.sp-btn');
   await sp.waitForSelector('.sp-done');
-  assert.match(await sp.textContent('.sp-done'), /Verified with Singpass \(test account\)/);
+  assert.match(await sp.textContent('.sp-done'), /The following data has been retrieved from Singpass \(test account\)/);
+  assert.doesNotMatch(await sp.textContent('#app'), /Verif|Singpass checks/, 'no words that make Singpass sound like it vouches for the student');
   // Singpass's rule: the full name from Myinfo is shown as it came, in its own read-only field
   assert.equal(await sp.textContent('label[for="ob-fullname"]'), 'Full name (from Singpass)');
   assert.equal(await sp.inputValue('#ob-fullname'), 'WEI TING LEE', 'exactly as Singpass sent it');
@@ -309,7 +312,7 @@ const assert = require('assert');
   const planned = fake.sent.find(x => x.route === 'POST /api/rides').body;
   assert.equal(planned.plan.at, times.hers, 'the plan has the train you picked');
   const fmtT = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  assert.match(await sp.textContent('.ticket'), new RegExp(fmtT(times.hers) + ' at'), 'your ticket shows that train');
+  assert.match(await sp.textContent('.ticket'), new RegExp(fmtT(times.hers) + ' at'), 'your ticket shows that train: ' + await sp.textContent('.ticket') + ' want ' + fmtT(times.hers));
   assert.match(await sp.textContent('main'), /2 min later than yours. Leave home by/);
   assert.equal(planned.to, 'r1');
   assert.equal(planned.day, day[0]);
@@ -442,7 +445,7 @@ const assert = require('assert');
   assert.deepEqual(await sp.evaluate(() => wavedAtMe().map(m => m.p.n)), ['Emily']);
   assert.ok(fake.sent.some(x => x.route === 'GET /api/sync'), 'one call for waves, rides and messages');
   await sp.click('[data-tab="10"]');
-  assert.match(await sp.textContent('.account-card'), /Verified with Singpass \(test account\).*Wei Ting Lee, 17/s);
+  assert.match(await sp.textContent('.account-card'), /Name and date of birth retrieved from Singpass \(test account\).*Wei Ting Lee, 17/s);
   // Changes are saved a moment later
   await sp.evaluate(() => { state.interests.add('Cars'); render(); });
   await sp.waitForTimeout(1900);

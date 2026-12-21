@@ -68,7 +68,7 @@ Short cues, not lines to read. Say them your own way.
 
 **5. Safe by design (1.5 min)**
 - NYJC JC1s only, aged 16 to 18. Every OG has its own sign-up code.
-- Age and name checked with Singpass. Carriage never sees your NRIC.
+- Name and date of birth come from Myinfo (sign up with Singpass), and Carriage checks the age. Carriage never sees your NRIC.
 - Nobody sees your stations or time until you both wave.
 - Report or block anyone in one tap.
 - Friends only, not dating.

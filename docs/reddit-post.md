@@ -28,7 +28,7 @@ hey r/SGExams! i'm a 17-year-old student from Dunman High, and i built **Carriag
 
 **safety**
 - only students from your school (each OG gets a sign-up code)
-- age and name checked with Singpass, and the app never sees your NRIC
+- your name and date of birth come from Myinfo when you sign up with Singpass, the app checks your age, and it never sees your NRIC
 - the app never knows where you live, only your nearest station
 - nobody sees your stations or timing until you both wave
 - report and block in one tap, and delete your account anytime

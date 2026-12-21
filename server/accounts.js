@@ -505,7 +505,7 @@ async function sendMessage(request, env) {
 
 async function fromTicket(env, ticket) {
   const data = typeof ticket === "string" && ticket.length < 4096 ? await readTicket(env, ticket) : null;
-  if (!data || !data.sub || !data.dob) throw new Problem(401, "Your Singpass check has run out. Verify with Singpass again.", "ticket");
+  if (!data || !data.sub || !data.dob) throw new Problem(401, "Your Singpass sign-up has run out. Please sign up with Singpass again.", "ticket");
   const age = ageOn(data.dob);
   if (age === null || age < AGE_MIN || age > AGE_MAX) throw new Problem(403, `Carriage is only for students aged ${AGE_MIN} to ${AGE_MAX}.`, "age");
   return { sub: String(data.sub), name: String(data.name || ""), dob: data.dob, src: data.src === "singpass" ? "singpass" : "singpass-staging" };

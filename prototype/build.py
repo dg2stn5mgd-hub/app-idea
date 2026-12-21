@@ -23,7 +23,7 @@ NEW_USER = [
     ('<title>Carriage Prototype</title>', '<title>Carriage Sign-up</title>'),
     ('const START_AS = "existing";', 'const START_AS = "new";'),
     ('Prototype: an existing user. The people below are made up so you can try the flow.',
-     'Prototype sign-up. Nothing is saved unless you verify with Singpass.'),
+     'Prototype sign-up. Nothing is saved unless you sign up with Singpass.'),
 ]
 
 # The website needs a full page around the app, with what phones look for to install it

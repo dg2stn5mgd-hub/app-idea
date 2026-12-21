@@ -59,7 +59,7 @@ def notes(slide, x, y, w, h, items):
 title = shape(S[0], 433).text_frame.paragraphs
 set_para(title[0], "CARRIAGE LABS (Carriage)")
 set_para(title[1], "User Journey for Integrating with Myinfo")
-set_para(shape(S[0], 434).text_frame.paragraphs[0], "Version 1.0 · 12 December 2026")
+set_para(shape(S[0], 434).text_frame.paragraphs[0], "Version 1.2 · 21 December 2026")
 
 # ---------- 2. Scope justification ----------
 sl = S[1]
@@ -68,11 +68,11 @@ set_para(shape(sl, 585).text_frame.paragraphs[0],
 uc = shape(sl, 585); uc.width = Inches(12.4)
 table = shape(sl, 584).table
 rows = [
-    ("1", "name", "Carriage is only for junior college students. The verified name confirms each account belongs to a real student. "
+    ("1", "name", "Carriage is only for junior college students. The name retrieved from Myinfo shows each account belongs to a real person. "
                   "It's shown back to the student, and kept so our safety team can identify an account when handling a report. "
                   "Other students only see the first name the student chooses."),
     ("2", "date of birth", "Carriage is only for students aged 16 to 18, and they only meet others in the same age group. "
-                           "The date of birth checks the student's age at sign-up; anyone outside 16 to 18 can't join. "
+                           "Carriage uses the date of birth to check the student's age at sign-up; anyone outside 16 to 18 can't join. "
                            "Other students only see the age, never the date of birth."),
 ]
 for r, values in enumerate(rows, start=1):
@@ -92,15 +92,15 @@ cols = tbl.find(qn("a:tblGrid")).findall(qn("a:gridCol"))
 for col, w in zip(cols, (0.6, 1.8, 10.0)):
     col.set("w", str(int(Inches(w))))
 
-# ---------- 3. Step 1: the form, with Verify with Singpass or fill in by hand ----------
+# ---------- 3. Step 1: the form, with Sign up with Singpass or fill in by hand ----------
 sl = S[2]
 frame = shape(sl, 593); clear_frame(frame)
 picture(sl, "1-form.png", 4.45, 0.85, 5.55)
 notes(sl, 7.35, 1.15, 4.75, 5.3, [
     ("Where: ", "the \"About you\" step of signing up for Carriage (a web app, opened on the student's phone)."),
-    ("Verify with Singpass: ", "the official black button. One tap goes to Singpass to confirm the student's name and date of birth."),
+    ("Sign up with Singpass: ", "the official black button, with an approved label. One tap goes to Singpass to retrieve the student's name and date of birth from Myinfo."),
     ("Or fill in by hand: ", "the First name and Birthday fields are right below, so Singpass is always optional."),
-    ("We say why: ", "the card explains that Singpass checks name and age, and that Carriage never sees the NRIC."),
+    ("We say why: ", "the card explains that the name and date of birth are filled in from Myinfo, that Carriage itself then checks the age, and that Carriage never sees the NRIC."),
 ])
 
 # ---------- 5. Step 3: the consent page (a screenshot from Singpass staging) ----------
@@ -121,6 +121,7 @@ sl = S[5]
 frame = shape(sl, 617); clear_frame(frame)
 picture(sl, "4-verified.png", 4.35, 0.85, 5.55)
 notes(sl, 7.25, 1.0, 4.9, 5.6, [
+    ("The card: ", "\"The following data has been retrieved from Singpass\", and that the full name and date of birth can't be changed."),
     ("Full name (from Singpass): ", "the complete Principal Name, shown exactly as retrieved in its own read-only field. It can't be edited."),
     ("Date of birth (from Singpass): ", "shown exactly as retrieved in a read-only field."),
     ("Typed by the student, editable: ", "first name (what other students see), gender and a one-line bio. JC is fixed for this pilot."),
@@ -135,7 +136,7 @@ caption(sl, 4.25, 6.02, 2.3, "Singpass unavailable")
 picture(sl, "5-manual.png", 6.75, 0.85, 5.1)
 caption(sl, 6.75, 6.02, 2.3, "Carrying on by hand")
 notes(sl, 9.3, 1.0, 2.9, 5.6, [
-    ("If Singpass or Myinfo fails, ", "a message says so and the student can try again."),
+    ("If Singpass or Myinfo fails, ", "a message says so (here: \"Singpass isn't available right now\") and the student can try again."),
     ("Or carry on: ", "they type their first name and birthday and continue to the next step."),
 ])
 

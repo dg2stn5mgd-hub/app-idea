@@ -24,7 +24,7 @@ About 15 minutes. These are short cues, not lines to read out: say them your own
 
 **5. Safe by design (1.5 min)**
 - NYJC JC1s only, aged 16 to 18. Every OG has its own sign-up code.
-- Age and name are verified with Singpass. Carriage never sees your NRIC.
+- Name and date of birth come from Myinfo when you sign up with Singpass, and Carriage checks the age. Carriage never sees your NRIC.
 - Nobody sees your station or time until you both wave.
 - Report or block anyone in one tap. Reports go to us, and the two people never see each other again.
 - It's for friends only, not dating.
@@ -50,7 +50,7 @@ About 15 minutes. These are short cues, not lines to read out: say them your own
 - Ask for a next step: "Can I follow up with you or the president about the orientation plan?"
 
 ## Questions they might ask
-- **Is it safe?** Singpass-verified, NYJC JC1s only, friends only, nobody sees your station until you both wave, and you can report and block in one tap.
+- **Is it safe?** sign up with Singpass (Carriage checks the age), NYJC JC1s only, friends only, nobody sees your station until you both wave, and you can report and block in one tap.
 - **What does it cost?** Free for students.
 - **What data do you keep?** Name and date of birth from Singpass (never the NRIC), the stations you ride between (never your home address), and your interests. Delete your account anytime and it's all gone.
 - **What if nobody's on my train?** The more of an OG who join, the more people show up. That's why sharing it at orientation matters.

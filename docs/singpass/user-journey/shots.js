@@ -33,7 +33,7 @@ const site = 'https://carriage-eob.pages.dev', live = 'https://carriage-live.dg2
     await p.waitForTimeout(400);
   };
   const shot = async name => { await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true }); console.log(name, await p.evaluate(() => document.documentElement.scrollHeight)); };
-  // 1. The form: Verify with Singpass, or fill it in by hand
+  // 1. The form: Sign up with Singpass, or fill it in by hand
   await start(); await shot('1-form');
   // 4. Back from Singpass: name and age shown, birthday filled in and locked
   await p.click('.sp-btn'); await p.waitForSelector('.sp-done');
